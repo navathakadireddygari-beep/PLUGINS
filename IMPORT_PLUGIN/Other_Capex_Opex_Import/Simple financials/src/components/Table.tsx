@@ -246,9 +246,6 @@ type ParsedRow = { name: string; values: number[] };
 const tok = (s: string | undefined | null): string =>
   (s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-const isReturnsAnalysisGroup = (g: Group): boolean =>
-  tok(g.sectionType) === "RETURNSANALYSIS" || tok(g.name) === "RETURNSANALYSIS";
-
 const parseExcelPaste = (text: string): ParsedRow[] => {
   const lines = text.split(/\r?\n/).map((l: string) => l.trimEnd()).filter((l: string) => l.trim());
   if (!lines.length) return [];
@@ -1484,11 +1481,10 @@ export default function PivotTableWithAPI(): React.ReactElement {
             </colgroup>
             <tbody>
               {data.groups.map((group: Group) => {
-                const isContinuation = isReturnsAnalysisGroup(group);
                 return (
                 <React.Fragment key={group.id}>
                   {/* Section header */}
-                  {!isContinuation && <tr data-section-id={group.sectionId} data-section-type={group.sectionType || group.id} style={{ background: DARK_HEADER, cursor: "pointer", boxShadow: highlightSectionId === String(group.sectionId) ? "inset 0 0 0 3px #facc15" : "none", transition: "box-shadow 0.4s" }} onClick={() => toggleGroup(group.id)}>
+                  <tr data-section-id={group.sectionId} data-section-type={group.sectionType || group.id} style={{ background: DARK_HEADER, cursor: "pointer", boxShadow: highlightSectionId === String(group.sectionId) ? "inset 0 0 0 3px #facc15" : "none", transition: "box-shadow 0.4s" }} onClick={() => toggleGroup(group.id)}>
                     {group.expanded ? (
                       <td colSpan={3 + numYears + 1} style={{ padding: "10px 14px", fontSize: 12, fontWeight: 700, color: "#fff", letterSpacing: 0.5, textTransform: "uppercase" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1528,10 +1524,10 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         </div>
                       </td>
                     )}
-                  </tr>}
+                  </tr>
 
                   {/* Per-section column sub-header */}
-                  {group.expanded && !isContinuation && (
+                  {group.expanded && (
                     <tr className="feval-col-header-row" style={{ background: "#e5e7eb", height: 35 }}>
                       <th style={TH({ width: 28, background: "#e5e7eb" })} />
                       <th colSpan={group.isAccountRequired !== "Y" ? 2 : 1} style={TH({ textAlign: "left", width: colWidths.lineItem, position: "relative", background: "#e5e7eb" })}>
@@ -1605,7 +1601,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       );
                     };
 
-                    if (isContinuation || isServerDrivenSection(group)) {
+                    if (isServerDrivenSection(group)) {
                       return <>{visibleValues.map(renderFinancialRow)}</>;
                     }
 
