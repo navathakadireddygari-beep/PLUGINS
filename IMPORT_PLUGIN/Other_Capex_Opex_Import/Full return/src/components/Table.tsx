@@ -1727,7 +1727,8 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       </th>
                       {group.isAccountRequired === "Y" && (
                         <th colSpan={1 + assetSpan(group)} style={TH({ textAlign: "left", width: colWidths.account, position: "relative", background: "#e5e7eb" })}>
-                          ACCOUNT <span style={{ color: "#ef4444" }}>*</span>
+                          {/* P&L / Revenue takes a free-text account, so its header says so. */}
+                          {isPnlGroup(group) ? "Account/Description" : "ACCOUNT"} <span style={{ color: "#ef4444" }}>*</span>
                           <div onMouseDown={(e) => startResize("account", e)} style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 4, cursor: "col-resize", background: "transparent" }} />
                         </th>
                       )}
@@ -1813,7 +1814,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                     type="text"
                                     value={value.accountId ?? ""}
                                     onChange={(e) => setData((p) => p ? ({ ...p, groups: p.groups.map((g) => g.id === group.id ? { ...g, values: g.values.map((v) => v.id === value.id ? { ...v, accountId: e.target.value || undefined } : v) } : g) }) : p)}
-                                    placeholder="Enter account"
+                                    placeholder="Enter Free-text"
                                     style={{ width: "100%", height: 28, padding: "2px 6px", border: "1px solid #d1d5db", borderRadius: 4, fontSize: 12, color: "#1f2937", outline: "none", boxSizing: "border-box" }}
                                   />
                               : <AccountCodeSelect
