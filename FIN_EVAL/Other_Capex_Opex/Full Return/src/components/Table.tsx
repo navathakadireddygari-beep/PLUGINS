@@ -293,6 +293,11 @@ const orderWithSubSections = (groups: Group[]): { ordered: Group[]; pnl?: Group 
 // Capital Investment lines; every other section shows them disabled.
 const isCapitalInvestmentGroup = (g: Group): boolean =>
   tok(g.sectionType) === "CAPITALINVESTMENT" || tok(g.name) === "CAPITALINVESTMENT";
+// Returns Analysis lines render in the API's display_order, so an editable
+// line (Tax Rate %) sits between the calculated ones instead of leading.
+const isReturnsAnalysisGroup = (g: Group): boolean =>
+  ["RETURNANALYSIS", "RETURNSANALYSIS"].includes(tok(g.sectionType)) ||
+  ["RETURNANALYSIS", "RETURNSANALYSIS"].includes(tok(g.name));
 // Those two columns are only rendered for Capital Investment. Every other
 // section gives their 2 grid columns to Account (or to Line Item when the
 // section has no Account column).
@@ -1750,8 +1755,39 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       </tr>
                     );
 
+                    const renderTotalRow = (value: ValueRow) => (
+                      <tr key={value.id} style={{ background: "#f3f4f6" }}>
+                        <td colSpan={group.isAccountRequired === "Y" ? 2 : 3 + assetSpan(group)} style={{ ...TD, padding: sub ? `10px 14px 10px ${ICON_COL + 12 + SUB_INDENT}px` : "10px 14px", ...subGutter(sub) }}>
+                          <input type="text" readOnly value={value.name} style={{ width: "100%", border: "none", background: "transparent", fontSize: 12, fontWeight: 700, color: "#111", outline: "none", height: 28, cursor: "default" }} />
+                        </td>
+                        {group.isAccountRequired === "Y" && (
+                          <td colSpan={1 + assetSpan(group)} style={{ ...TD, padding: "10px 14px" }}>
+                            <div style={{ fontSize: 12, color: "#6b7280", padding: "4px 6px", background: "#f3f4f6", borderRadius: 4, height: 28, display: "flex", alignItems: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.accountId || "—"}</div>
+                          </td>
+                        )}
+                        {renderAssetCells(group, value, "4px 8px")}
+                        {data.years.map((year: number) => {
+                          const val = value.yearValues[year] ?? 0;
+                          const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection;
+                          return (
+                            <td key={year} style={{ ...TD, padding: "10px 14px" }}>
+                              <input type="text" readOnly value={(isNonFinancialRow(value) || groupAllNonFinancial) && !isUnscaledRow(value) ? nonFinFmt(val) : rawRow ? (isPercentRow(value) ? nonFinFmt(val) : rawFmt(val)) : displayFmt(val)} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} />
+                            </td>
+                          );
+                        })}
+                        {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
+                          ? <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={groupNoTotal || isNonFinancialRow(value) ? "" : "—"} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: "#111", outline: "none", height: 28, cursor: "default" }} /></td>
+                          : (() => { const t = lineTotal(value, data.years); const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection; return <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={rawRow ? (t == null ? "" : (isPercentRow(value) ? nonFinFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} /></td>; })()
+                        }
+                      </tr>
+                    );
+
+                    const ordered = isReturnsAnalysisGroup(group) && !hasOngoing;
+
                     return (<>
-                      {(hasOngoing ? regularEditable : editable).map((v, i) => renderEditable(v, i))}
+                      {ordered
+                        ? group.values.filter((v) => v.isCalculated !== "Y" || calc.includes(v)).map((v) => v.isCalculated === "Y" ? renderTotalRow(v) : renderEditable(v, editable.indexOf(v)))
+                        : (hasOngoing ? regularEditable : editable).map((v, i) => renderEditable(v, i))}
                       {!isReadonly && group.isNewLineRequired !== "N" && (
                         <tr key="add-btn"><td colSpan={5 + numYears + 1} style={{ padding: sub ? `6px 10px 6px ${ICON_COL + 12 + SUB_INDENT - 8}px` : "6px 10px", borderBottom: "1px solid #e5e7eb", ...subGutter(sub) }}><button type="button" onClick={() => addValueRow(group.id)} style={{ fontSize: 11, background: "#fff", border: "none", borderRadius: 4, padding: "3px 8px", cursor: "pointer", color: "#000", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, height: 15 }}>+ Add {sectionDisplayName(group)} Line</button></td></tr>
                       )}
@@ -1759,32 +1795,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {calcInitial.map(renderCalcRow)}
                         {ongoingEditable.map((v, i) => renderEditable(v, regularEditable.length + i))}
                         {calcRest.map(renderCalcRow)}
-                      </>) : calc.map((value: ValueRow) => (
-                        <tr key={value.id} style={{ background: "#f3f4f6" }}>
-                          <td colSpan={group.isAccountRequired === "Y" ? 2 : 3 + assetSpan(group)} style={{ ...TD, padding: sub ? `10px 14px 10px ${ICON_COL + 12 + SUB_INDENT}px` : "10px 14px", ...subGutter(sub) }}>
-                            <input type="text" readOnly value={value.name} style={{ width: "100%", border: "none", background: "transparent", fontSize: 12, fontWeight: 700, color: "#111", outline: "none", height: 28, cursor: "default" }} />
-                          </td>
-                          {group.isAccountRequired === "Y" && (
-                            <td colSpan={1 + assetSpan(group)} style={{ ...TD, padding: "10px 14px" }}>
-                              <div style={{ fontSize: 12, color: "#6b7280", padding: "4px 6px", background: "#f3f4f6", borderRadius: 4, height: 28, display: "flex", alignItems: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.accountId || "—"}</div>
-                            </td>
-                          )}
-                          {renderAssetCells(group, value, "4px 8px")}
-                          {data.years.map((year: number) => {
-                            const val = value.yearValues[year] ?? 0;
-                            const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection;
-                            return (
-                              <td key={year} style={{ ...TD, padding: "10px 14px" }}>
-                                <input type="text" readOnly value={(isNonFinancialRow(value) || groupAllNonFinancial) && !isUnscaledRow(value) ? nonFinFmt(val) : rawRow ? (isPercentRow(value) ? nonFinFmt(val) : rawFmt(val)) : displayFmt(val)} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} />
-                              </td>
-                            );
-                          })}
-                          {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
-                            ? <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={groupNoTotal || isNonFinancialRow(value) ? "" : "—"} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: "#111", outline: "none", height: 28, cursor: "default" }} /></td>
-                            : (() => { const t = lineTotal(value, data.years); const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection; return <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={rawRow ? (t == null ? "" : (isPercentRow(value) ? nonFinFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} /></td>; })()
-                          }
-                        </tr>
-                      ))}
+                      </>) : !ordered && calc.map(renderTotalRow)}
                     </>);
                   })()}
                 </React.Fragment>
