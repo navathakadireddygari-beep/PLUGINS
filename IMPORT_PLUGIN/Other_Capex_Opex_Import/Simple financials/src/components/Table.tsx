@@ -1601,10 +1601,6 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       );
                     };
 
-                    if (isServerDrivenSection(group)) {
-                      return <>{visibleValues.map(renderFinancialRow)}</>;
-                    }
-
                     const addLineLabel = tok(group.name) === "PL" ? "Operating Cost" : group.name;
                     const editable = visibleValues.filter((v) => v.isCalculated !== "Y");
                     const calc     = visibleValues.filter((v) => v.isCalculated === "Y");
@@ -1660,6 +1656,9 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             const val = value.yearValues[year] ?? 0;
                             const rawRow = isUnscaledRow(value) || isNonFinancialRow(value);
                             const pctRow = isPercentRow(value);
+                            // Per-line is_read_only overrides the global mode — a line explicitly
+                            // flagged editable (or locked) by the API stays that way either way.
+                            const cellLocked = isReadonly || value.isReadOnly === "Y";
                             return (
                               <td key={year} style={{ ...TD, padding: "4px 12px" }}>
                                 <input type="text"
@@ -1693,11 +1692,11 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                   }}
                                   data-cell-nav="1"
                                   onKeyDown={handleCellArrowNav}
-                                  readOnly={isReadonly}
+                                  readOnly={cellLocked}
                                   onClick={(e) => e.stopPropagation()}
-                                  onPaste={isReadonly ? undefined : (e) => handleValueCellPaste(e, group.id, value.id, yi)}
+                                  onPaste={cellLocked ? undefined : (e) => handleValueCellPaste(e, group.id, value.id, yi)}
                                   className="feval-line-value"
-                                  style={{ width: "100%", textAlign: "right", border: "none", background: isReadonly ? "#f3f4f6" : "transparent", fontSize: 12, color: val < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 30, cursor: isReadonly ? "default" : "text" }}
+                                  style={{ width: "100%", textAlign: "right", border: "none", background: cellLocked ? "#f3f4f6" : "transparent", fontSize: 12, color: val < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 30, cursor: cellLocked ? "default" : "text" }}
                                 />
                               </td>
                               );
@@ -1709,6 +1708,13 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         </tr>
                       );
                     };
+
+                    // Server-driven sections (Returns Analysis, Cash Flow) are
+                    // rendered flat, but a line still gets an editable input when the API itself
+                    // marks it non-calculated (e.g. Tax rate %) — only truly computed lines are locked.
+                    if (isServerDrivenSection(group)) {
+                      return <>{visibleValues.map((v) => v.isCalculated === "Y" ? renderFinancialRow(v) : renderEditable(v, 0))}</>;
+                    }
 
                     const regularEditable = editable.filter((v) => v.lineType !== "ONGOING_CAPEX");
                     const ongoingEditable = editable.filter((v) => v.lineType === "ONGOING_CAPEX");
