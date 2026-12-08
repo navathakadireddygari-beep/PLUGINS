@@ -1745,7 +1745,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       {group.isAccountRequired === "Y" && (
                         <th colSpan={1 + assetSpan(group)} style={TH({ textAlign: "left", width: colWidths.account, position: "relative", background: "#e5e7eb" })}>
                           {/* P&L / Revenue takes a free-text account: its header says so, with no mandatory star. */}
-                          {isPnlGroup(group) ? "Account/Description" : <>ACCOUNT <span style={{ color: "#ef4444" }}>*</span></>}
+                          {isPnlGroup(group) ? "Description" : <>ACCOUNT <span style={{ color: "#ef4444" }}>*</span></>}
                           <div onMouseDown={(e) => startResize("account", e)} style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 4, cursor: "col-resize", background: "transparent" }} />
                         </th>
                       )}
