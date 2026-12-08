@@ -280,28 +280,11 @@ const orderWithSubSections = (groups: Group[]): { ordered: Group[]; pnl?: Group 
 // Capital Investment lines; every other section shows them disabled.
 const isCapitalInvestmentGroup = (g: Group): boolean =>
   tok(g.sectionType) === "CAPITALINVESTMENT" || tok(g.name) === "CAPITALINVESTMENT";
-// Calculated lines follow the API's display_order among the template's own
-// editable lines (is_custom "N"): one ordered before such a line renders just
-// above it, e.g. EBIT above Tax Rate %, or Cash Flow's totals above Cash Tax
-// Adjustments. The rest stay below the add-line button. User-added lines never
-// move a calculated line, whatever display_order they were saved with.
-const placeCalculatedLines = (editable: ValueRow[], calc: ValueRow[]): { body: ValueRow[]; trailing: ValueRow[] } => {
-  let trailing = calc;
-  const body: ValueRow[] = [];
-  for (const e of editable) {
-    const at = e.displayOrder;
-    if (e.isCustom === "N" && at != null) {
-      const before = trailing.filter((c) => c.displayOrder != null && c.displayOrder < at);
-      body.push(...before);
-      trailing = trailing.filter((c) => !before.includes(c));
-    }
-    body.push(e);
-  }
-  return { body, trailing };
-};
-// A section the API marks read-only (is_read_only "Y", e.g. Balance Sheet) is
-// greyed out, and none of its cells take input.
-const isReadOnlySection = (g: Group): boolean => g.isReadOnly === "Y";
+// Returns Analysis lines render in the API's display_order, so an editable
+// line (Tax Rate %) sits between the calculated ones instead of leading.
+const isReturnsAnalysisGroup = (g: Group): boolean =>
+  ["RETURNANALYSIS", "RETURNSANALYSIS"].includes(tok(g.sectionType)) ||
+  ["RETURNANALYSIS", "RETURNSANALYSIS"].includes(tok(g.name));
 // Those two columns are only rendered for Capital Investment. Every other
 // section gives their 2 grid columns to Account (or to Line Item when the
 // section has no Account column).
@@ -1567,7 +1550,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     </tr>
                   )}
 
-                  {/* Line rows: in display order (placeCalculatedLines) → add button → trailing calculated lines */}
+                  {/* Line rows: editable lines → add button → calculated lines */}
                   {group.expanded && (() => {
                     const editable = group.values.filter((v) => v.isCalculated !== "Y");
                     // Bypass scale on this section's calculated/total rows only when every
@@ -1581,7 +1564,6 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     // Balance Sheet and custom sections never show a cross-year TOTAL — empty cell.
                     const groupNoTotal = isNoTotalGroup(group) || groupAllNonFinancial;
                     const sub = isSubSection(group);
-                    const sectionLocked = isReadOnlySection(group);
 
                     const renderEditable = (value: ValueRow, _idx: number) => {
                       const acKey = `${group.id}|${value.id}`;
@@ -1593,16 +1575,14 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       const rawRow = pctRow || nonFinRow;
                       // Non-custom lines (is_custom === "N") come from the template and
                       // must not have their name edited — on top of the read-only rule.
-                      // Read-only mode, a read-only section or a line the API marks read-only.
-                      const lineLocked = isReadonly || sectionLocked || value.isLineReadOnly === "Y";
-                      const nameLocked = lineLocked || value.isCustom === "N";
+                      const nameLocked = isReadonly || value.isCustom === "N";
                       // Template line names render as a bold label (like the calculated
                       // rows) rather than a greyed-out input box.
                       const isTemplateName = value.isCustom === "N";
                       return (
                         <tr key={value.id} style={{ background: bg }}>
                           <td style={{ ...TD, padding: sub ? `4px 0 4px ${SUB_INDENT}px` : "4px 0", ...subGutter(sub), textAlign: "center", verticalAlign: "middle" }}>
-                            {!lineLocked && value.isMandatory !== "Y" && value.isCustom !== "N" && (
+                            {!isReadonly && value.isMandatory !== "Y" && value.isCustom !== "N" && (
                               <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmDelete({ gId: group.id, vId: value.id, name: value.name, kind: "line" }); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={12} /></button>
                             )}
                           </td>
@@ -1621,7 +1601,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                           </td>
                           {group.isAccountRequired === "Y" && (
                           <td colSpan={1 + assetSpan(group)} style={{ ...TD, padding: "4px 12px", overflow: "visible" }}>
-                            {lineLocked
+                            {(isReadonly || value.isLineReadOnly === "Y")
                               ? <div style={{ fontSize: 12, color: "#6b7280", padding: "4px 6px", background: "#f3f4f6", borderRadius: 4, height: 28, display: "flex", alignItems: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{deriveReadonlyAccount(value) || "—"}</div>
                               : <AccountCodeSelect
                                   value={value.accountId ?? ""}
@@ -1672,10 +1652,10 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                       setEditingCell(null);
                                     }
                                   }}
-                                  readOnly={lineLocked}
+                                  readOnly={isReadonly}
                                   onClick={(e) => e.stopPropagation()}
-                                  onPaste={lineLocked ? undefined : (e) => handleValueCellPaste(e, group.id, value.id, yi)}
-                                  style={{ width: "100%", textAlign: "right", border: "none", background: lineLocked ? "#f3f4f6" : "transparent", fontSize: 13, color: val < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28, cursor: lineLocked ? "default" : "text" }}
+                                  onPaste={isReadonly ? undefined : (e) => handleValueCellPaste(e, group.id, value.id, yi)}
+                                  style={{ width: "100%", textAlign: "right", border: "none", background: isReadonly ? "#f3f4f6" : "transparent", fontSize: 13, color: val < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28, cursor: isReadonly ? "default" : "text" }}
                                 />
                               </td>
                               );
@@ -1705,7 +1685,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     const calcRest        = calc.filter((v) => v.lineType !== "INITIAL_CAPEX");
 
                     const renderCalcRow = (value: ValueRow) => (
-                      <tr key={value.id} style={{ opacity: sectionLocked ? 0.55 : 1, background: "#f3f4f6" }}>
+                      <tr key={value.id} style={{ background: "#f3f4f6" }}>
                         <td colSpan={group.isAccountRequired === "Y" ? 2 : 3 + assetSpan(group)} style={{ ...TD, padding: sub ? `8px 12px 8px ${ICON_COL + 12 + SUB_INDENT}px` : "8px 12px", ...subGutter(sub), fontSize: 12, fontWeight: 700, color: "#111" }}>{value.name}</td>
                         {group.isAccountRequired === "Y" && (
                           <td colSpan={1 + assetSpan(group)} style={{ ...TD, padding: "8px 12px", fontSize: 12, color: "#6b7280" }}>{deriveReadonlyAccount(value) || "—"}</td>
@@ -1724,7 +1704,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     );
 
                     const renderTotalRow = (value: ValueRow) => (
-                      <tr key={value.id} style={{ opacity: sectionLocked ? 0.55 : 1, background: "#f3f4f6" }}>
+                      <tr key={value.id} style={{ background: "#f3f4f6" }}>
                         <td colSpan={group.isAccountRequired === "Y" ? 2 : 3 + assetSpan(group)} style={{ ...TD, padding: sub ? `10px 14px 10px ${ICON_COL + 12 + SUB_INDENT}px` : "10px 14px", ...subGutter(sub), fontSize: 12, fontWeight: 700, color: "#111" }}>{value.name}</td>
                         {group.isAccountRequired === "Y" && (
                           <td colSpan={1 + assetSpan(group)} style={{ ...TD, padding: "10px 14px", fontSize: 12, color: "#6b7280" }}>{deriveReadonlyAccount(value) || "—"}</td>
@@ -1742,18 +1722,20 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       </tr>
                     );
 
-                    const placed = hasOngoing ? { body: regularEditable, trailing: [] as ValueRow[] } : placeCalculatedLines(editable, calc);
+                    const ordered = isReturnsAnalysisGroup(group) && !hasOngoing;
 
                     return (<>
-                      {placed.body.map((v) => v.isCalculated === "Y" ? renderTotalRow(v) : renderEditable(v, editable.indexOf(v)))}
-                      {!isReadonly && !sectionLocked && group.isNewLineRequired !== "N" && (
+                      {ordered
+                        ? group.values.filter((v) => v.isCalculated !== "Y" || calc.includes(v)).map((v) => v.isCalculated === "Y" ? renderTotalRow(v) : renderEditable(v, editable.indexOf(v)))
+                        : (hasOngoing ? regularEditable : editable).map((v, i) => renderEditable(v, i))}
+                      {!isReadonly && group.isNewLineRequired !== "N" && (
                         <tr key="add-btn"><td colSpan={5 + numYears + 1} style={{ padding: sub ? `6px 10px 6px ${ICON_COL + 12 + SUB_INDENT - 8}px` : "6px 10px", borderBottom: "1px solid #e5e7eb", ...subGutter(sub) }}><button type="button" onClick={() => addValueRow(group.id)} style={{ fontSize: 11, background: "#fff", border: "none", borderRadius: 4, padding: "3px 8px", cursor: "pointer", color: "#000", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, height: 15 }}>+ Add {sectionDisplayName(group)} Line</button></td></tr>
                       )}
                       {hasOngoing ? (<>
                         {calcInitial.map(renderCalcRow)}
                         {ongoingEditable.map((v, i) => renderEditable(v, regularEditable.length + i))}
                         {calcRest.map(renderCalcRow)}
-                      </>) : placed.trailing.map(renderTotalRow)}
+                      </>) : !ordered && calc.map(renderTotalRow)}
                     </>);
                   })()}
                 </React.Fragment>

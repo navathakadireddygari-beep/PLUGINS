@@ -132,7 +132,9 @@ export const formatDate = (iso: string | null | undefined, fmt: DateFormatId): s
 };
 
 /* ─────────────────── Persisted display preferences ─────────────────── */
-const LS_SCALE  = "fin_eval_scale";
+// Versioned: bumped when the default scale moved from K to M, so a browser
+// still holding the old K preference does not override the new default.
+const LS_SCALE  = "fin_eval_scale_v2";
 const LS_NUMFMT = "fin_eval_number_format";
 const LS_DATEFMT = "fin_eval_date_format";
 
@@ -147,7 +149,7 @@ const writeLS = (key: string, value: string): void => {
 
 export const loadScale = (): number => {
   const raw = Number(readLS(LS_SCALE));
-  return SCALES.some((s) => s.value === raw) ? raw : 1; // default K
+  return SCALES.some((s) => s.value === raw) ? raw : 1000; // default M
 };
 export const saveScale = (v: number): void => writeLS(LS_SCALE, String(v));
 

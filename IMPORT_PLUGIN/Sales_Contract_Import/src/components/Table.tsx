@@ -144,7 +144,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
   const [fetchError,  setFetchError]  = useState<string | null>(null);
 
   const [accountCodesBySection, setAccountCodesBySection] = useState<Record<string, AccountCode[]>>({});
-  const [displayScale,  setDisplayScale]  = useState<number>(1000);
+  const [displayScale,  setDisplayScale]  = useState<number>(1_000_000); // M by default
   // Live USD → local-currency rate ("1 USD = X local"), fetched once per
   // local_currency from the backend. Null until loaded / on fetch failure —
   // callers fall back to a 1x multiplier rather than guessing a number.
