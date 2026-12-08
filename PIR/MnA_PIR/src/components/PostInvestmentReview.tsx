@@ -1438,7 +1438,7 @@ function fiscalYearOf(periodEnding: string): number {
 function ReviewPanel({ milestoneCode, title }: { milestoneCode: string; title: string }): ReactElement {
   // USD by default; switching currency re-runs the detail GET with the new `currency` header.
   const [currency, setCurrency] = useState<Currency>("USD");
-  const [scale, setScale] = useState<Scale>("K");
+  const [scale, setScale] = useState<Scale>("M");
   const [raw, setRaw] = useState<PirDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

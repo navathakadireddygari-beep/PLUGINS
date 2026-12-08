@@ -16,7 +16,7 @@ export const SCALES: { key: ScaleKey; label: string; divisor: number }[] = [
   { key: "B", label: "B", divisor: 1000000 },
 ];
 
-export const DEFAULT_SCALE: ScaleKey = "K";
+export const DEFAULT_SCALE: ScaleKey = "M";
 
 export function scaleDivisorFor(scale: ScaleKey): number {
   return SCALES.find((s) => s.key === scale)?.divisor ?? 1;

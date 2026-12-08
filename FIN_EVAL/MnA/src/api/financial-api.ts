@@ -18,7 +18,6 @@ import {
   DEFAULT_CURRENCY,
   DEFAULT_FX_RATE,
   DEFAULT_NUMBER_FORMAT,
-  DEFAULT_SCALE,
   type MoneySettings,
 } from "@/lib";
 import { getItems, putItems, sharedGet } from "@/lib/axios";
@@ -68,12 +67,15 @@ export const buildFinancialEvaluationParams = (
   );
 };
 
-/** The units template amounts are authored in. */
+/**
+ * The units template amounts are authored in. Scale is pinned to K (the wire
+ * format), independent of DEFAULT_SCALE, which is only the on-screen default.
+ */
 const TEMPLATE_UNITS: MoneySettings = {
   currency: DEFAULT_CURRENCY,
   localCurrency: DEFAULT_CURRENCY,
   fxRate: DEFAULT_FX_RATE,
-  scale: DEFAULT_SCALE,
+  scale: "K",
   numberFormat: DEFAULT_NUMBER_FORMAT,
 };
 

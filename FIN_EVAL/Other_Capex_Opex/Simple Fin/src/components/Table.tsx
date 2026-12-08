@@ -267,7 +267,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
   })();
 
   const [accountCodesBySection, setAccountCodesBySection] = useState<Record<string, AccountCode[]>>({});
-  const [displayScale,  setDisplayScale]  = useState<ScaleCode>("K");
+  const [displayScale,  setDisplayScale]  = useState<ScaleCode>("M");
   const [numberFormat,  setNumberFormat]  = useState<NumberFormatCode>("US");
   const [dateFormat,    setDateFormat]    = useState<DateFormatCode>("DMY");
   const [fxRateLoading, setFxRateLoading] = useState<boolean>(false);

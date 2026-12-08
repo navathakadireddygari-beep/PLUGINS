@@ -96,8 +96,8 @@ export const CURRENCY_CODES: CurrencyCode[] = ["EUR", "USD"];
  * of the four; several of the others carry comments claiming to follow it here,
  * and they do not. Recorded so the next reader does not "fix" one to the other.
  *
- * The trade-off this rule carries, accepted deliberately: at K — the default
- * scale — zero decimals means a typed 4.5 RENDERS as "5" and 1,234.56 as
+ * The trade-off this rule carries, accepted deliberately: at K (the default
+ * is M) zero decimals means a typed 4.5 RENDERS as "5" and 1,234.56 as
  * "1,235". Only the rendering rounds; the stored value keeps every digit, and
  * the editor seeds at 3 decimals (EDIT_DECIMALS in lib/format) so reopening a
  * cell still shows 4.5 and committing it cannot round the value away.
@@ -223,7 +223,7 @@ export const numberFormatMeta = (id: NumberFormatId): NumberFormatMeta =>
  * (see `currenciesFor`).
  */
 export const DEFAULT_CURRENCY: CurrencyCode = "USD";
-export const DEFAULT_SCALE: ScaleId = "K";
+export const DEFAULT_SCALE: ScaleId = "M";
 export const DEFAULT_NUMBER_FORMAT: NumberFormatId = "us";
 
 /**
@@ -251,7 +251,9 @@ export const DEFAULT_FX_RATE_STRING = FIXED_FX_RATE_STRING;
  * Scale and number format survive a reload. Keys match the reference project
  * (Prod Dev → src/config/formats.ts) so both widgets share one preference.
  */
-const LS_SCALE = "fin_eval_scale";
+// Versioned: bumped when the default scale moved from K to M, so a browser
+// still holding the old K preference does not override the new default.
+const LS_SCALE = "fin_eval_scale_v2";
 const LS_NUMBER_FORMAT = "fin_eval_number_format";
 
 const readLS = (key: string): string | null => {
