@@ -33,7 +33,6 @@ export type ValueRow = {
   // Per-line asset fields — only editable on Capital Investment lines.
   amortizationPeriod?:  number | null;
   datePlacedInService?: string | null;
-  isLineReadOnly?:  string;
   displayOrder?:    number;
   status?:          string;
   languageCode?:    string;
@@ -60,7 +59,6 @@ export type Group = {
   isMandatory?:        string;
   isNewLineRequired?:  string;
   isAccountRequired?:  string;
-  isReadOnly?:         string;
   displayOrder?:       number;
   status?:             string;
   languageCode?:       string;
@@ -96,7 +94,6 @@ export type ApiLine = {
   account:                    string | null;
   amortization_period?:       number | null;
   date_placed_in_service?:    string | null;
-  is_read_only?:              string;
   display_order:              number;
   year_values:                Record<string, YearEntry>;
   status:                     string;
@@ -114,7 +111,6 @@ export type ApiSection = {
   is_mandatory?:         string;
   is_new_line_required?: string;
   is_account_required?:  string;
-  is_read_only?:         string;
   display_order:         number;
   status:                string;
   language_code:         string;
@@ -334,7 +330,6 @@ export function transformApiData(
             isCalculated:   line.is_calculated    ?? "N",
             isMandatory:    line.is_mandatory     ?? "N",
             isCustom:       line.is_custom        ?? "Y",
-            isLineReadOnly: line.is_read_only     ?? "N",
             isPercentage:   line.is_percentage    ?? "N",
             displayOrder:   line.display_order,
             status:         line.status           ?? "ACTIVE",
@@ -355,7 +350,6 @@ export function transformApiData(
         isCustom:           section.is_custom             ?? "N",
         isMandatory:        section.is_mandatory          ?? "N",
         isNewLineRequired:  section.is_new_line_required  ?? "Y",
-        isReadOnly:         section.is_read_only          ?? "N",
         isAccountRequired:  section.is_account_required   ?? "N",
         displayOrder: section.display_order,
         status:       section.status         ?? "ACTIVE",

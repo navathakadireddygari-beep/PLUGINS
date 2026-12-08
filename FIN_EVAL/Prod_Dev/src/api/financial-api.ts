@@ -51,7 +51,6 @@ export type Group = {
   isMandatory?:        string;
   isNewLineRequired?:  string;
   isAccountRequired?:  string;
-  isReadOnly?:         string;
   displayOrder?:       number;
   status?:             string;
   languageCode?:       string;
@@ -104,7 +103,6 @@ export type ApiSection = {
   is_mandatory?:         string;
   is_new_line_required?: string;
   is_account_required?:  string;
-  is_read_only?:         string;
   display_order:         number;
   status:                string;
   language_code:         string;
@@ -326,7 +324,6 @@ export function transformApiData(
         isCustom:           section.is_custom             ?? "N",
         isMandatory:        section.is_mandatory          ?? "N",
         isNewLineRequired:  section.is_new_line_required  ?? "Y",
-        isReadOnly:         section.is_read_only          ?? "N",
         isAccountRequired:  section.is_account_required   ?? "N",
         displayOrder: section.display_order,
         status:       section.status         ?? "ACTIVE",

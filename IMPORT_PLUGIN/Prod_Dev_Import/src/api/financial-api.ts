@@ -33,7 +33,6 @@ export type ValueRow = {
   // Per-line asset fields — only editable on Capital Investment lines.
   amortizationPeriod?:  number | string | null;
   datePlacedInService?: string | null;
-  isLineReadOnly?:  string;
   displayOrder?:    number;
   status?:          string;
   languageCode?:    string;
@@ -57,7 +56,6 @@ export type Group = {
   isMandatory?:        string;
   isNewLineRequired?:  string;
   isAccountRequired?:  string;
-  isReadOnly?:         string;
   displayOrder?:       number;
   status?:             string;
   languageCode?:       string;
@@ -595,7 +593,6 @@ function transformStagingData(
             isCalculated:   line.isCalculated ?? "N",
             isMandatory:    line.isMandatory  ?? "N",
             isCustom:       line.isCustom     ?? "Y",
-            isLineReadOnly: line.isReadOnly   ?? "N",
             isPercentage:   line.isPercentage ?? "N",
             amortizationPeriod:  line.amortizationPeriod  ?? null,
             datePlacedInService: line.datePlacedInService ?? null,
@@ -617,7 +614,6 @@ function transformStagingData(
         isCustom:           section.isCustom          ?? "N",
         isMandatory:        section.isMandatory       ?? "N",
         isNewLineRequired:  section.isNewLineRequired ?? "Y",
-        isReadOnly:         section.isReadOnly        ?? "N",
         isAccountRequired:  section.isAccountRequired ?? "N",
         displayOrder:       section.displayOrder,
         status:             "ACTIVE",
