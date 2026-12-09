@@ -318,6 +318,11 @@ const tok = (s: string | undefined | null): string =>
 const isPnlGroup = (g: Group): boolean =>
   ["PL", "PANDL", "PROFITANDLOSS", "REVENUE"].includes(tok(g.name)) ||
   tok(g.sectionType) === "PLINVESTMENTOPEX" || tok(g.sectionType) === "REVENUE";
+
+// The Revenue section always shows its account column, whether the GET says
+// is_account_required Y or N. Display only: the flag itself is saved back unchanged.
+const showsAccountColumn = (g: Group): boolean =>
+  g.isAccountRequired === "Y" || tok(g.name) === "REVENUE" || tok(g.sectionType) === "REVENUE";
 // Operating Expense (Full Return) and OPEX Costs (Prod Dev template naming)
 // both nest under P&L, along with Returns Analysis.
 const PNL_CHILD_TOKENS = new Set([
@@ -1721,11 +1726,11 @@ export default function PivotTableWithAPI(): React.ReactElement {
                   {group.expanded && (
                     <tr style={{ background: "#e5e7eb", height: 35 }}>
                       <th style={TH({ width: 28, background: "#e5e7eb", ...subGutter(isSubSection(group), "#e5e7eb", "#d1d5db") })} />
-                      <th colSpan={group.isAccountRequired !== "Y" ? 2 + assetSpan(group) : 1} style={TH({ textAlign: "left", width: colWidths.lineItem, position: "relative", background: "#e5e7eb", paddingLeft: isSubSection(group) ? 12 + SUB_INDENT : 8 })}>
+                      <th colSpan={!showsAccountColumn(group) ? 2 + assetSpan(group) : 1} style={TH({ textAlign: "left", width: colWidths.lineItem, position: "relative", background: "#e5e7eb", paddingLeft: isSubSection(group) ? 12 + SUB_INDENT : 8 })}>
                         LINE ITEM
                         <div onMouseDown={(e) => startResize("lineItem", e)} style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 4, cursor: "col-resize", background: "transparent" }} />
                       </th>
-                      {group.isAccountRequired === "Y" && (
+                      {showsAccountColumn(group) && (
                         <th colSpan={1 + assetSpan(group)} style={TH({ textAlign: "left", width: colWidths.account, position: "relative", background: "#e5e7eb" })}>
                           {/* P&L / Revenue takes a free-text account: its header says so, with no mandatory star. */}
                           {isPnlGroup(group) ? "Description" : <>ACCOUNT <span style={{ color: "#ef4444" }}>*</span></>}
@@ -1790,7 +1795,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                               <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmDelete({ gId: group.id, vId: value.id, name: value.name, kind: "line" }); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={12} /></button>
                             )}
                           </td>
-                          <td colSpan={group.isAccountRequired !== "Y" ? 2 + assetSpan(group) : 1} style={{ ...TD, padding: sub ? `4px 12px 4px ${12 + SUB_INDENT}px` : "4px 12px", position: "relative", overflow: "hidden" }} title={value.name}>
+                          <td colSpan={!showsAccountColumn(group) ? 2 + assetSpan(group) : 1} style={{ ...TD, padding: sub ? `4px 12px 4px ${12 + SUB_INDENT}px` : "4px 12px", position: "relative", overflow: "hidden" }} title={value.name}>
                             <input type="text"
                               value={isAC ? autocompleteSearch : value.name}
                               onChange={(e) => { if (value.isCustom === "N") return; updateValueName(group.id, value.id, e.target.value); if (isAC) setAutocompleteSearch(e.target.value); }}
@@ -1803,7 +1808,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             />
                             {isTaxRateRow(value) && <span style={{ color: "#ef4444" }}>*</span>}
                           </td>
-                          {group.isAccountRequired === "Y" && (
+                          {showsAccountColumn(group) && (
                           <td colSpan={1 + assetSpan(group)} style={{ ...TD, padding: "4px 12px", overflow: "visible" }}>
                             {isReadonly
                               ? <div style={{ fontSize: 12, color: "#6b7280", padding: "4px 6px", background: "#f3f4f6", borderRadius: 4, height: 28, display: "flex", alignItems: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.accountId || "—"}</div>
