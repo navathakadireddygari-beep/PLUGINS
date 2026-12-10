@@ -1452,10 +1452,13 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     // rows are not rendered (display only — the data and save payload keep them).
                     const hideTotalRows = isAllNonFinancialGroup(group);
                     const visibleValues = group.values.filter((v) => !isHiddenLine(v) && !(hideTotalRows && v.isCalculated === "Y"));
+                    // A section the API marks read-only (is_read_only "Y") is greyed out
+                    // and none of its cells take input.
+                    const sectionLocked = group.isReadOnly === "Y";
                     const renderFinancialRow = (value: ValueRow) => {
                       const bold = value.isCalculated === "Y" || isTaxRateRow(value);
                       return (
-                        <tr key={value.id} className="feval-calc-row" style={{ background: READONLY_ROW }}>
+                        <tr key={value.id} className="feval-calc-row" style={{ opacity: sectionLocked ? 0.55 : 1, background: READONLY_ROW }}>
                           <td style={{ ...TD, padding: 0 }} />
                           <td colSpan={2} style={{ ...TD, padding: "10px 20px", fontSize: 12, fontWeight: bold ? 700 : 400, color: "#1f2937" }}>
                             {value.name}
@@ -1491,14 +1494,16 @@ export default function PivotTableWithAPI(): React.ReactElement {
                       const bg    = EDITABLE_ROW;
                       // Non-custom lines (is_custom === "N") come from the template and
                       // must not have their name edited — on top of the read-only rule.
-                      const nameLocked = isReadonly || value.isCustom === "N";
+                      // Read-only mode, a read-only section or a line the API marks read-only.
+                      const lineLocked = isReadonly || sectionLocked || value.isReadOnly === "Y";
+                      const nameLocked = lineLocked || value.isCustom === "N";
                       // Template line names render as a bold label (like the calculated
                       // rows) rather than a greyed-out input box.
                       const isTemplateName = value.isCustom === "N";
                       return (
                         <tr key={value.id} style={{ background: bg }}>
                           <td style={{ ...TD, padding: "4px 0", textAlign: "center", verticalAlign: "middle" }}>
-                            {!isReadonly && value.isMandatory !== "Y" && value.isCustom !== "N" && (
+                            {!lineLocked && value.isMandatory !== "Y" && value.isCustom !== "N" && (
                               <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmDelete({ gId: group.id, vId: value.id, name: value.name, kind: "line" }); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={12} /></button>
                             )}
                           </td>
@@ -1517,7 +1522,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                           </td>
                           {group.isAccountRequired === "Y" && (
                           <td style={{ ...TD, padding: "4px 12px", overflow: "visible" }}>
-                            {isReadonly
+                            {lineLocked
                               ? <div style={{ fontSize: 12, color: "#6b7280", padding: "4px 6px", background: "#f3f4f6", borderRadius: 4, height: 28, display: "flex", alignItems: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.accountId || "—"}</div>
                               : <AccountCodeSelect
                                   value={value.accountId ?? ""}
@@ -1532,9 +1537,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             const val = value.yearValues[year] ?? 0;
                             const rawRow = isUnscaledRow(value) || isNonFinancialRow(value);
                             const pctRow = isPercentRow(value);
-                            // Per-line is_read_only overrides the global mode — a line explicitly
-                            // flagged editable (or locked) by the API stays that way either way.
-                            const cellLocked = isReadonly || value.isReadOnly === "Y";
+                            const cellLocked = lineLocked;
                             return (
                               <td key={year} style={{ ...TD, padding: "4px 12px" }}>
                                 <input type="text"
@@ -1608,7 +1611,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     const calcRest        = calc.filter((v) => v.lineType !== "INITIAL_CAPEX");
 
                     const renderCalcRow = (value: ValueRow) => (
-                      <tr key={value.id} className="feval-calc-row" style={{ background: READONLY_ROW }}>
+                      <tr key={value.id} className="feval-calc-row" style={{ opacity: sectionLocked ? 0.55 : 1, background: READONLY_ROW }}>
                         <td colSpan={3} style={{ ...TD, padding: "8px 12px", fontSize: 12, fontWeight: 700, color: "#111" }}>{value.name}</td>
                         {data.years.map((year: number) => {
                           const val = value.yearValues[year] ?? 0;
@@ -1626,7 +1629,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
 
                     return (<>
                       {(hasOngoing ? regularEditable : editable).map((v, i) => renderEditable(v, i))}
-                      {!isReadonly && group.isNewLineRequired !== "N" && (
+                      {!isReadonly && !sectionLocked && group.isNewLineRequired !== "N" && (
                         <tr key="add-btn"><td colSpan={3 + numYears + 1} style={{ padding: "8px 14px", borderBottom: "1px solid #e5e7eb" }}><button type="button" onClick={() => addValueRow(group.id)} style={{ fontSize: 12, background: "#fff", border: "none", cursor: "pointer", color: "#000", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, height: 18 }}>+ Add {addLineLabel} Line</button></td></tr>
                       )}
                       {hasOngoing ? (<>
@@ -1634,7 +1637,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {ongoingEditable.map((v, i) => renderEditable(v, regularEditable.length + i))}
                         {calcRest.map(renderCalcRow)}
                       </>) : calc.map((value: ValueRow) => (
-                        <tr key={value.id} className="feval-calc-row" style={{ background: READONLY_ROW }}>
+                        <tr key={value.id} className="feval-calc-row" style={{ opacity: sectionLocked ? 0.55 : 1, background: READONLY_ROW }}>
                           <td colSpan={3} style={{ ...TD, padding: "10px 14px", fontSize: 12, fontWeight: 700, color: "#111" }}>{value.name}</td>
                           {data.years.map((year: number) => {
                             const val = value.yearValues[year] ?? 0;

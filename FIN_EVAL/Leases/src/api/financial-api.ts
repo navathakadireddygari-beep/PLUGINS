@@ -32,6 +32,8 @@ export type ValueRow = {
   /** "Y" = percentage line: no FX, no K/M/B scale. "N" / null = money. */
   isPercentage?:      string;
   isMandatory?:       string;
+  /** "Y" = the API marks this line read-only: greyed out, not editable. */
+  isReadOnly?:        string;
   displayOrder?:      number;
   status?:            string;
   languageCode?:      string;
@@ -55,6 +57,8 @@ export type Group = {
   isMandatory?:        string;
   isNewLineRequired?:  string;
   isAccountRequired?:  string;
+  /** "Y" = the API marks this section read-only: greyed out, not editable. */
+  isReadOnly?:         string;
   displayOrder?:       number;
   status?:             string;
   languageCode?:       string;
@@ -87,6 +91,7 @@ export type ApiLine = {
   is_custom?:                 string;
   is_percentage?:             string | null;
   is_mandatory?:              string;
+  is_read_only?:              string;
   account:                    string | null;
   target_go_live_date:        string | null;
   display_order:              number;
@@ -106,6 +111,7 @@ export type ApiSection = {
   is_mandatory?:         string;
   is_new_line_required?: string;
   is_account_required?:  string;
+  is_read_only?:         string;
   display_order:         number;
   status:                string;
   language_code:         string;
@@ -316,6 +322,7 @@ export function transformApiData(
             isCustom:       line.is_custom        ?? "Y",
             isPercentage:   line.is_percentage    ?? "N",
             isMandatory:    line.is_mandatory     ?? "N",
+            isReadOnly:     line.is_read_only     ?? "N",
             displayOrder:   line.display_order,
             status:         line.status           ?? "ACTIVE",
             languageCode:   line.language_code    ?? "EN",
@@ -338,6 +345,7 @@ export function transformApiData(
         isMandatory:        section.is_mandatory          ?? "N",
         isNewLineRequired:  section.is_new_line_required  ?? "Y",
         isAccountRequired:  section.is_account_required   ?? "N",
+        isReadOnly:         section.is_read_only          ?? "N",
         displayOrder: section.display_order,
         status:       section.status         ?? "ACTIVE",
         languageCode: section.language_code  ?? "EN",

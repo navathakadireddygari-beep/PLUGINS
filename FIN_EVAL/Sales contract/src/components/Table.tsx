@@ -841,7 +841,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
   // Invalid keystrokes are rejected (the controlled value reverts).
   const PCT_PATTERN = /^\d{0,3}(\.\d{0,2})?$/;
   const renderPercentInput = (
-    gId: string, value: ValueRow, year: number, inputStyle: React.CSSProperties,
+    gId: string, value: ValueRow, year: number, inputStyle: React.CSSProperties, locked = isReadOnly,
   ): React.ReactElement => {
     const val     = value.yearValues[year] ?? 0;
     const cellKey = `${value.id}-${year}`;
@@ -853,11 +853,11 @@ export default function PivotTableWithAPI(): React.ReactElement {
         inputMode="decimal"
         value={editing ? pctEdit!.text : (val === 0 ? "" : formatFixed(val, numFmt, scaleDecimals(displayScale)))}
         placeholder="—"
-        readOnly={isReadOnly}
-        onFocus={() => setPctEdit({ key: cellKey, text: val === 0 ? "" : String(val) })}
+        readOnly={locked}
+        onFocus={() => !locked && setPctEdit({ key: cellKey, text: val === 0 ? "" : String(val) })}
         onBlur={() => setPctEdit(null)}
         onChange={(e) => {
-          if (isReadOnly) return;
+          if (locked) return;
           const raw = e.target.value;
           if (raw !== "" && !PCT_PATTERN.test(raw)) return;   // reject non-numeric / >2 decimals
           if (raw !== "" && parseFloat(raw) > 100) return;    // reject out of 0–100 range
@@ -1508,6 +1508,9 @@ export default function PivotTableWithAPI(): React.ReactElement {
 
                   {/* Line rows: editable lines → add button → calculated lines */}
                   {group.expanded && (() => {
+                    // A section the API marks read-only (is_read_only "Y") is greyed out
+                    // and none of its cells take input.
+                    const sectionLocked = group.isReadOnly === "Y";
                     const editable = group.values.filter((v) => v.isCalculated !== "Y");
                     // A section whose every editable line is NON_FINANCIAL shows no totals at all:
                     // its calculated (column-wise TOTAL) rows are not rendered — they stay in
@@ -1518,24 +1521,26 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     const renderEditable = (value: ValueRow, idx: number) => {
                       const acKey = `${group.id}|${value.id}`;
                       const isAC  = activeAutocomplete === acKey;
+                      // Read-only mode, a read-only section or a line the API marks read-only.
+                      const lineLocked = isReadOnly || sectionLocked || value.isReadOnly === "Y";
                       const bg    = idx % 2 === 0 ? "#fff" : "#f9fafb";
                       return (
                         <tr key={value.id} style={{ background: bg }}>
                           <td style={{ ...TD, padding: "4px 0", textAlign: "center", verticalAlign: "middle" }}>
-                            {value.isMandatory !== "Y" && value.isCustom !== "N" && !isReadOnly && (
+                            {value.isMandatory !== "Y" && value.isCustom !== "N" && !lineLocked && (
                               <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmDelete({ gId: group.id, vId: value.id, name: value.name, kind: "line" }); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={12} /></button>
                             )}
                           </td>
                           <td style={{ ...TD, padding: "4px 12px", position: "relative", overflow: "hidden" }} title={value.name}>
                             <input type="text"
                               value={isAC ? autocompleteSearch : value.name}
-                              readOnly={isReadOnly || value.isCustom === "N"}
-                              onChange={(e) => { if (value.isCustom === "N") return; updateValueName(group.id, value.id, e.target.value); if (isAC) setAutocompleteSearch(e.target.value); }}
-                              onFocus={(e) => { e.stopPropagation(); if (value.isCustom === "N") return; setActiveAutocomplete(acKey); setAutocompleteSearch(value.name); }}
-                              onPaste={(e) => { if (value.isCustom === "N") { e.preventDefault(); return; } handleNamePaste(e, group.id, value.id); }}
+                              readOnly={lineLocked || value.isCustom === "N"}
+                              onChange={(e) => { if (lineLocked || value.isCustom === "N") return; updateValueName(group.id, value.id, e.target.value); if (isAC) setAutocompleteSearch(e.target.value); }}
+                              onFocus={(e) => { e.stopPropagation(); if (lineLocked || value.isCustom === "N") return; setActiveAutocomplete(acKey); setAutocompleteSearch(value.name); }}
+                              onPaste={(e) => { if (lineLocked || value.isCustom === "N") { e.preventDefault(); return; } handleNamePaste(e, group.id, value.id); }}
                               onClick={(e) => e.stopPropagation()}
                               placeholder="Enter line item name"
-                              style={{ width: "100%", border: "none", background: "transparent", fontSize: 12, color: "#1f2937", outline: "none", textOverflow: "ellipsis", height: 28 }}
+                              style={{ width: "100%", border: "none", background: lineLocked && value.isCustom !== "N" ? "#f3f4f6" : "transparent", fontSize: 12, color: "#1f2937", outline: "none", textOverflow: "ellipsis", height: 28 }}
                             />
                           </td>
                           {SHOW_ACCOUNT_COLUMN && (group.isAccountRequired === "Y" ? (() => {
@@ -1548,15 +1553,15 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             <td style={{ ...TD, padding: "4px 8px", overflow: "visible", position: "relative" }}>
                               <button
                                 type="button"
-                                disabled={isReadOnly}
+                                disabled={lineLocked}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (isReadOnly) return;
+                                  if (lineLocked) return;
                                   loadAccountCodesForSection(group.sectionType ?? "");
                                   if (isOpen) { setActiveLov(null); setLovSearch(""); }
                                   else { setActiveLov({ gId: group.id, vId: value.id, sectionType: group.sectionType ?? "", currentValue: value.accountId }); setLovSearch(""); }
                                 }}
-                                style={{ width: "100%", height: 28, border: `1px solid ${isOpen ? BRAND : "#d1d5db"}`, borderRadius: 4, padding: "2px 8px", fontSize: 12, color: value.accountId ? "#1f2937" : "#9ca3af", background: "#fff", cursor: isReadOnly ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, overflow: "hidden" }}
+                                style={{ width: "100%", height: 28, border: `1px solid ${isOpen ? BRAND : "#d1d5db"}`, borderRadius: 4, padding: "2px 8px", fontSize: 12, color: value.accountId ? "#1f2937" : "#9ca3af", background: lineLocked ? "#f3f4f6" : "#fff", cursor: lineLocked ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, overflow: "hidden" }}
                               >
                                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{value.accountId ?? "Select…"}</span>
                                 <span style={{ flexShrink: 0, color: "#9ca3af", fontSize: 10 }}>{isOpen ? "▲" : "▼"}</span>
@@ -1628,19 +1633,20 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             return (
                               <td key={year} style={{ ...TD, padding: "4px 12px" }}>
                                 {isPercentRow(value)
-                                  ? renderPercentInput(group.id, value, year, { width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, color: "#1f2937", outline: "none", height: 28 })
+                                  ? renderPercentInput(group.id, value, year, { width: "100%", textAlign: "right", border: "none", background: lineLocked ? "#f3f4f6" : "transparent", fontSize: 13, color: "#1f2937", outline: "none", height: 28 }, lineLocked)
                                   : (
                                 <input type="text"
                                   data-cell-nav="1"
                                   value={numCellText(`${value.id}-${year}`, val, nonFinRow)}
                                   placeholder="—"
-                                  onFocus={() => numCellFocus(`${value.id}-${year}`, val, nonFinRow)}
-                                  onChange={(e) => numCellChange(group.id, value.id, year, `${value.id}-${year}`, e.target.value, nonFinRow)}
+                                  readOnly={lineLocked}
+                                  onFocus={() => !lineLocked && numCellFocus(`${value.id}-${year}`, val, nonFinRow)}
+                                  onChange={(e) => !lineLocked && numCellChange(group.id, value.id, year, `${value.id}-${year}`, e.target.value, nonFinRow)}
                                   onBlur={numCellBlur}
                                   onClick={(e) => e.stopPropagation()}
                                   onKeyDown={handleCellArrowNav}
-                                  onPaste={(e) => handleValueCellPaste(e, group.id, value.id, yi)}
-                                  style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, color: val < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28 }}
+                                  onPaste={lineLocked ? undefined : (e) => handleValueCellPaste(e, group.id, value.id, yi)}
+                                  style={{ width: "100%", textAlign: "right", border: "none", background: lineLocked ? "#f3f4f6" : "transparent", fontSize: 13, color: val < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28 }}
                                 />
                                   )}
                               </td>
@@ -1670,7 +1676,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
 
                     const fixedColSpan = SHOW_ACCOUNT_COLUMN ? 4 : 3;
                     const renderCalcRow = (value: ValueRow) => (
-                      <tr key={value.id} style={{ background: "#f3f4f6" }}>
+                      <tr key={value.id} style={{ opacity: sectionLocked ? 0.55 : 1, background: "#f3f4f6" }}>
                         <td colSpan={fixedColSpan} style={{ ...TD, padding: "8px 12px", fontSize: 12, fontWeight: 700, color: "#111" }}>{value.name}</td>
                         {data.years.map((year: number) => {
                           const val = value.yearValues[year] ?? 0;
@@ -1682,7 +1688,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
 
                     return (<>
                       {(hasOngoing ? regularEditable : editable).map((v, i) => renderEditable(v, i))}
-                      {group.isNewLineRequired !== "N" && !isReadOnly && (
+                      {group.isNewLineRequired !== "N" && !isReadOnly && !sectionLocked && (
                         <tr key="add-btn"><td colSpan={(SHOW_ACCOUNT_COLUMN ? 4 : 3) + numYears + 1} style={{ padding: "6px 10px", borderBottom: "1px solid #e5e7eb" }}><button type="button" onClick={() => addValueRow(group.id)} style={{ fontSize: 11, background: "#fff", border: "none", cursor: "pointer", color: "#000", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, height: 15 }}>+ Add {group.name} Line</button></td></tr>
                       )}
                       {hasOngoing ? (<>
@@ -1690,7 +1696,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {ongoingEditable.map((v, i) => renderEditable(v, regularEditable.length + i))}
                         {calcRest.map(renderCalcRow)}
                       </>) : calc.map((value: ValueRow) => (
-                        <tr key={value.id} style={{ background: "#f3f4f6" }}>
+                        <tr key={value.id} style={{ opacity: sectionLocked ? 0.55 : 1, background: "#f3f4f6" }}>
                           <td colSpan={fixedColSpan} style={{ ...TD, padding: "10px 14px", fontSize: 12, fontWeight: 700, color: "#111" }}>{value.name}</td>
                           {data.years.map((year: number) => {
                             const val = value.yearValues[year] ?? 0;

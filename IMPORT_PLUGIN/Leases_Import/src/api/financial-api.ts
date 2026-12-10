@@ -35,6 +35,8 @@ export type ValueRow = {
   isCustom?:          string;
   /** "Y" = percentage line: no FX, no K/M/B scale. "N" / null = money. */
   isPercentage?:      string;
+  /** "Y" = the API marks this line read-only: greyed out, not editable. */
+  isReadOnly?:        string;
   displayOrder?:      number;
   status?:            string;
   languageCode?:      string;
@@ -62,6 +64,8 @@ export type Group = {
   isNewLineRequired?:  string;
   isAccountRequired?:  string;
   isGoLiveReq?:        string;
+  /** "Y" = the API marks this section read-only: greyed out, not editable. */
+  isReadOnly?:         string;
   displayOrder?:       number;
   status?:             string;
   languageCode?:       string;
@@ -575,6 +579,7 @@ function transformStagingData(
             isMandatory:      line.isMandatory  ?? "N",
             isCustom:         line.isCustom     ?? "Y",
             isPercentage:     line.isPercentage ?? "N",
+            isReadOnly:       line.isReadOnly   ?? "N",
             displayOrder:     line.displayOrder,
             status:           line.status       ?? "ACTIVE",
             languageCode:     line.languageCode ?? "EN",
@@ -595,6 +600,7 @@ function transformStagingData(
         isNewLineRequired:  section.isNewLineRequired ?? "Y",
         isAccountRequired:  section.isAccountRequired ?? "N",
         isGoLiveReq:        section.isGoLiveReq       ?? "N",
+        isReadOnly:         section.isReadOnly        ?? "N",
         displayOrder:       section.displayOrder,
         status:             section.status      ?? "ACTIVE",
         languageCode:       section.languageCode ?? "EN",

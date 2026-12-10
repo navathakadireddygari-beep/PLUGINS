@@ -31,6 +31,8 @@ export type ValueRow = {
   isCustom?:          string;
   /** "Y" = percentage line: no FX, no K/M/B scale. "N" / null = money. */
   isPercentage?:      string;
+  /** "Y" = the API marks this line read-only: greyed out, not editable. */
+  isReadOnly?:        string;
   displayOrder?:      number;
   status?:            string;
   languageCode?:      string;
@@ -48,6 +50,8 @@ export type Group = {
   isNewLineRequired?:  string;
   isAccountRequired?:  string;
   isGoLiveReq?:        string;
+  /** "Y" = the API marks this section read-only: greyed out, not editable. */
+  isReadOnly?:         string;
   displayOrder?:       number;
   status?:             string;
   languageCode?:       string;
@@ -78,6 +82,7 @@ export type ApiLine = {
   line_identifier:            string;
   is_calculated:              string;
   is_mandatory?:              string;
+  is_read_only?:              string;
   is_custom?:                 string;
   is_percentage?:             string | null;
   account:                    string | null;
@@ -98,6 +103,7 @@ export type ApiSection = {
   is_new_line_required?: string;
   is_account_required?:  string;
   is_go_live_req?:       string;
+  is_read_only?:         string;
   display_order:         number;
   status:                string;
   language_code:         string;
@@ -287,6 +293,7 @@ export function transformApiData(
             // explicitly marks "N" become locked (preserves existing behavior).
             isCustom:       line.is_custom         ?? "Y",
             isPercentage:   line.is_percentage    ?? "N",
+            isReadOnly:     line.is_read_only     ?? "N",
             displayOrder:   line.display_order,
             status:         line.status           ?? "ACTIVE",
             languageCode:   line.language_code    ?? "EN",
@@ -307,6 +314,7 @@ export function transformApiData(
         isNewLineRequired:  section.is_new_line_required  ?? "Y",
         isAccountRequired:  section.is_account_required   ?? "N",
         isGoLiveReq:        section.is_go_live_req        ?? "N",
+        isReadOnly:         section.is_read_only          ?? "N",
         displayOrder: section.display_order,
         status:       section.status         ?? "ACTIVE",
         languageCode: section.language_code  ?? "EN",

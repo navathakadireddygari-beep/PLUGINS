@@ -1665,23 +1665,25 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     {group.expanded && editable.map(({ value, src }) => {
                       const acKey = `${src.id}|${value.id}`;
                       const isAC  = activeAutocomplete === acKey;
+                      // Read-only mode, a read-only section or a line the API marks read-only.
+                      const lineLocked = isReadonly || src.isReadOnly === "Y" || value.isReadOnly === "Y";
                       return (
                         <tr key={value.id} style={{ background: "#fff" }}>
                           <td style={{ ...TD, padding: "4px 0", textAlign: "center", verticalAlign: "middle" }}>
-                            {!isReadonly && value.isMandatory !== "Y" && value.isCustom !== "N" && (
+                            {!lineLocked && value.isMandatory !== "Y" && value.isCustom !== "N" && (
                               <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmDelete({ gId: src.id, vId: value.id, name: value.name, kind: "line" }); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={12} /></button>
                             )}
                           </td>
-                          <td style={{ ...TD, padding: "4px 14px", position: "relative", overflow: "hidden", background: isReadonly ? "#f3f4f6" : "#fff" }} title={value.name}>
+                          <td style={{ ...TD, padding: "4px 14px", position: "relative", overflow: "hidden", background: lineLocked ? "#f3f4f6" : "#fff" }} title={value.name}>
                             <input type="text"
                               value={isAC ? autocompleteSearch : value.name}
-                              readOnly={isReadonly}
+                              readOnly={lineLocked}
                               onChange={(e) => { updateValueName(src.id, value.id, e.target.value); if (isAC) setAutocompleteSearch(e.target.value); }}
-                              onFocus={(e) => { e.stopPropagation(); setActiveAutocomplete(acKey); setAutocompleteSearch(value.name); }}
-                              onPaste={(e) => handleNamePaste(e, src.id, value.id)}
+                              onFocus={(e) => { e.stopPropagation(); if (lineLocked) return; setActiveAutocomplete(acKey); setAutocompleteSearch(value.name); }}
+                              onPaste={lineLocked ? undefined : (e) => handleNamePaste(e, src.id, value.id)}
                               onClick={(e) => e.stopPropagation()}
                               placeholder="Enter line item name"
-                              style={{ width: "100%", border: "none", background: isReadonly ? "#f3f4f6" : "transparent", fontSize: 12, color: "#1f2937", outline: "none", textOverflow: "ellipsis", height: 30 }}
+                              style={{ width: "100%", border: "none", background: lineLocked ? "#f3f4f6" : "transparent", fontSize: 12, color: "#1f2937", outline: "none", textOverflow: "ellipsis", height: 30 }}
                             />
                           </td>
                           {(() => { const bypassScale = isUnscaledRow(value); const nonFinancial = isNonFinancialRow(value); return data.years.map((year: number, yi: number) => {
@@ -1689,13 +1691,14 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             const scaled = bypassScale ? stored : (stored * fxMultiplier) / scaleDivisorFor(displayScale);
                             const isEditingThis = editingCell?.gId === src.id && editingCell?.vId === value.id && editingCell?.year === year;
                             return (
-                              <td key={year} style={{ ...TD, padding: "4px 14px", background: isReadonly ? "#f3f4f6" : "#fff" }}>
+                              <td key={year} style={{ ...TD, padding: "4px 14px", background: lineLocked ? "#f3f4f6" : "#fff" }}>
                                 <input type="text"
                                   data-cell-nav="1"
                                   value={isEditingThis ? editingCell.raw : formatEditableInputValue(stored, bypassScale, nonFinancial)}
                                   placeholder="—"
-                                  readOnly={isReadonly}
+                                  readOnly={lineLocked}
                                   onFocus={() => {
+                                    if (lineLocked) return;
                                     const displayed = stored === 0 ? "" : nonFinancial ? String(parseFloat(stored.toFixed(10))) : bypassScale ? String(stored) : String(parseFloat(scaled.toFixed(scaleDecimalsFor(displayScale))));
                                     setEditingCell({ gId: src.id, vId: value.id, year, raw: displayed });
                                   }}
@@ -1710,9 +1713,9 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                     }
                                   }}
                                   onClick={(e) => e.stopPropagation()}
-                                  onPaste={(e) => handleValueCellPaste(e, src.id, value.id, yi)}
+                                  onPaste={lineLocked ? undefined : (e) => handleValueCellPaste(e, src.id, value.id, yi)}
                                   onKeyDown={handleCellArrowNav}
-                                  style={{ width: "100%", textAlign: "right", border: "none", background: isReadonly ? "#f3f4f6" : "transparent", fontSize: 12, color: scaled < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 30 }}
+                                  style={{ width: "100%", textAlign: "right", border: "none", background: lineLocked ? "#f3f4f6" : "transparent", fontSize: 12, color: scaled < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 30 }}
                                 />
                               </td>
                             );
@@ -1723,7 +1726,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                     })}
 
                     {/* Add line button */}
-                    {group.expanded && !isReadonly && !isNetTab && addSource && addSource.isNewLineRequired !== "N" && (
+                    {group.expanded && !isReadonly && !isNetTab && addSource && addSource.isReadOnly !== "Y" && addSource.isNewLineRequired !== "N" && (
                       <tr key={`${group.id}-add`}>
                         <td colSpan={numYears + 3} style={{ padding: "7px 12px", borderBottom: "1px solid #e5e7eb" }}>
                           <button type="button" onClick={() => addValueRow(addSource.id)} style={neutralButtonStyle({ fontSize: 12, padding: "7px 12px", border: "none" })}>
@@ -1737,10 +1740,10 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         A non-financial section (same flag as the header bar) shows no totals, so its
                         "Total <name>" rows are not rendered at all — they stay in data/save payloads,
                         and skipping them here keeps nav row numbers contiguous. */}
-                    {group.expanded && !sectionBypassScale && calculated.map(({ value }) => {
+                    {group.expanded && !sectionBypassScale && calculated.map(({ value, src }) => {
                       const rowBypassScale = sectionBypassScale || isUnscaledRow(value);
                       return (
-                      <tr key={value.id} style={{ background: isNetTab ? "#fff" : "#f3f4f6" }}>
+                      <tr key={value.id} style={{ opacity: src.isReadOnly === "Y" ? 0.55 : 1, background: isNetTab ? "#fff" : "#f3f4f6" }}>
                         <td colSpan={2} style={{ ...TD, padding: "4px 14px", fontSize: 12, fontWeight: 700, color: "#1f2937", background: isNetTab ? "#fff" : "#f3f4f6" }}>{value.name}</td>
                         {data.years.map((year: number) => {
                           const val = value.yearValues[year] ?? 0;
