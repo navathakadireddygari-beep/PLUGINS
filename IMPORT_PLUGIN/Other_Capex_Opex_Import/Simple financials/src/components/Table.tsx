@@ -32,7 +32,7 @@ import KpiPanel from "./KpiPanel";
 import StickyHScroll, { hostTopInset } from "./StickyHScroll";
 import {
   SCALE_OPTIONS, SCALE_DIVISOR, SCALE_TOOLTIP, decimalsForScale, type ScaleCode,
-  NUMBER_FORMAT_OPTIONS, formatSignedTrimmed, formatDisplayValue, type NumberFormatCode,
+  NUMBER_FORMAT_OPTIONS, formatSignedTrimmed, formatSignedAmount, formatDisplayValue, type NumberFormatCode,
   DATE_FORMAT_OPTIONS, type DateFormatCode,
 } from "../lib/value-format";
 
@@ -921,9 +921,9 @@ export default function PivotTableWithAPI(): React.ReactElement {
   };
 
   // Raw formatter: no fx, no scale — used for pure percentage rows like Tax Rate %
-  // Percentage (is_percentage = "Y") rows: no fx, no scale and no rounding —
-  // the value shows exactly as stored (12.5 → 12.5), independent of the K/M/B toggle.
-  const rawFmt = (n: number): string => formatSignedTrimmed(n, numberFormat);
+  // Percentage (is_percentage = "Y") rows: no fx and not divided by the scale,
+  // but shown with the scale's decimals — K → 0, M → 1, B → 2 — like money rows.
+  const rawFmt = (n: number): string => formatSignedAmount(n, numberFormat, decimalsForScale(displayScale));
 
   // NON_FINANCIAL values show exactly as entered (2 → 2, 2.35 → 2.35) — never
   // rounded, and never tied to the K/M/B scale toggle.

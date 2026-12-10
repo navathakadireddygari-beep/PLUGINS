@@ -607,18 +607,20 @@ export default function PivotTableWithAPI(): React.ReactElement {
   const isUnscaledRow = (v?: { lineIdentifier?: string; isPercentage?: string }): boolean =>
     isNonFinancialRow(v) || v?.isPercentage === "Y";
 
-  // Unscaled rows (is_percentage = "Y") show exactly as stored — no rounding;
-  // 10 dp only strips float noise.
+  // Percentage (is_percentage = "Y") rows — the only rows that reach here (NON_FINANCIAL
+  // rows go to formatNonFinancialValue first): not converted or divided by the
+  // scale, but shown with the scale's decimals — K → 0, M → 1, B → 2 — like money rows.
   const formatUnscaledValue = (n: number, zero = "—"): string => {
-    if (!parseFloat(Math.abs(n).toFixed(10))) return zero;
-    const formatted = formatNumberTrimmed(Math.abs(n), numberFormat, 10);
+    const decimals = scaleDecimalsFor(displayScale);
+    if (!n || Number(Math.abs(n).toFixed(decimals)) === 0) return zero;
+    const formatted = formatNumber(Math.abs(n), numberFormat, decimals);
     return n < 0 ? `(${formatted})` : formatted;
   };
 
   const formatDisplayValue = (n: number, useNetStyle = false, bypassScale = false): string => {
     if (!n) return useNetStyle ? "–" : "—";
     if (bypassScale) return formatUnscaledValue(n);
-    // Decimals follow the scale: K = 0, M = 2, B = 2.
+    // Decimals follow the scale: K = 0, M = 1, B = 2.
     // Negatives are bracketed on every tab, Net Summary included.
     return formatScaledValue(n, numberFormat, displayScale, fxMultiplier, undefined, false, true);
   };

@@ -52,6 +52,17 @@ export function formatNumber(value: number, fmt: NumFmtSpec, maxDecimals = 2): s
   return neg ? "-" + body : body;
 }
 
+// Fixed decimal count, trailing zeros kept (25 at 1 decimal → "25.0") — money
+// and percentage rows always show 0/1/2 decimals at K/M/B.
+export function formatFixed(value: number, fmt: NumFmtSpec, decimals: number): string {
+  if (!isFinite(value)) return "";
+  const neg = value < 0;
+  const [intPart, decPart = ""] = Math.abs(value).toFixed(decimals).split(".");
+  const grouped = groupDigits(intPart, fmt.group, fmt.indian);
+  const body    = decPart ? grouped + fmt.decimal + decPart : grouped;
+  return neg ? "-" + body : body;
+}
+
 // Plain (ungrouped) editable representation — only the decimal separator, no
 // thousands grouping — so typing is unambiguous while a cell is focused.
 export function plainNumber(value: number, fmt: NumFmtSpec, maxDecimals = 2): string {

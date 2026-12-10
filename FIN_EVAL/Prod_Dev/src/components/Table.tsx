@@ -863,6 +863,16 @@ export default function PivotTableWithAPI(): React.ReactElement {
     return n < 0 ? `(${formatted})` : formatted;
   };
 
+  // Percentage (is_percentage = "Y") rows: no fx and not divided by the scale,
+  // but shown with the scale's decimals — K → 0, M → 1, B → 2 — like money rows.
+  // NON_FINANCIAL rows are unaffected (rawFmt / nonFinFmt, exact as entered).
+  const pctFmt = (n: number): string => {
+    const decimals = scaleDecimalsOf(displayScale);
+    if (!n || Number(Math.abs(n).toFixed(decimals)) === 0) return "—";
+    const formatted = groupNumber(Math.abs(n), numberFormat, decimals);
+    return n < 0 ? `(${formatted})` : formatted;
+  };
+
   const displayFmt = (n: number): string => {
     if (!n) return "—";
     const v = (n * fxMultiplier) / scaleDivisor(displayScale);
@@ -1645,7 +1655,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                   onKeyDown={(e) => handleCellArrowNav(e, value.id, year)}
                                   value={editingCell?.gId === group.id && editingCell?.vId === value.id && editingCell?.year === year
                                     ? editingCell.raw
-                                    : cellDisplay(val, rawRow)}
+                                    : pctRow ? pctFmt(val).replace(/^—$/, "") : cellDisplay(val, rawRow)}
                                   placeholder="—"
                                   onFocus={() => {
                                     // NON_FINANCIAL seeds the exact stored value (float noise trimmed).
@@ -1687,7 +1697,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                   onKeyDown={(e) => handleCellArrowNav(e, value.id, "total")}
                                 />
                               : (() => { const t = lineTotal(value, data.years); return (
-                                  <input type="text" readOnly value={t == null ? "" : rawRow ? rawFmt(t) : displayFmt(t)} data-cell-nav="1" data-vid={value.id} data-year="total" tabIndex={-1}
+                                  <input type="text" readOnly value={t == null ? "" : rawRow ? (isPercentRow(value) ? pctFmt(t) : rawFmt(t)) : displayFmt(t)} data-cell-nav="1" data-vid={value.id} data-year="total" tabIndex={-1}
                                     style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: t != null && t < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28, cursor: "default" }}
                                     onKeyDown={(e) => handleCellArrowNav(e, value.id, "total")}
                                   />
@@ -1714,11 +1724,11 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {data.years.map((year: number) => {
                           const val = value.yearValues[year] ?? 0;
                           const nonFin = !isPercentRow(value) && (isNonFinancialRow(value) || groupAllNonFinancial);
-                          return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111" }}>{isPercentRow(value) ? rawFmt(val) : nonFin ? nonFinFmt(val) : displayFmt(val)}</td>);
+                          return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111" }}>{isPercentRow(value) ? pctFmt(val) : nonFin ? nonFinFmt(val) : displayFmt(val)}</td>);
                         })}
                         {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
                           ? <td style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color: "#111" }}>{groupNoTotal || isNonFinancialRow(value) ? "" : "—"}</td>
-                          : (() => { const t = lineTotal(value, data.years); const rawRow = isPercentRow(value) || isNonFinancialRow(value) || groupAllNonFinancial; return <td style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color: t != null && t < 0 ? "#DC2626" : "#111" }}>{t == null ? "" : rawRow ? rawFmt(t) : displayFmt(t)}</td>; })()
+                          : (() => { const t = lineTotal(value, data.years); const rawRow = isPercentRow(value) || isNonFinancialRow(value) || groupAllNonFinancial; return <td style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color: t != null && t < 0 ? "#DC2626" : "#111" }}>{t == null ? "" : rawRow ? (isPercentRow(value) ? pctFmt(t) : rawFmt(t)) : displayFmt(t)}</td>; })()
                         }
                       </tr>
                     );
@@ -1733,11 +1743,11 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {data.years.map((year: number) => {
                           const val = value.yearValues[year] ?? 0;
                           const nonFin = !isPercentRow(value) && (isNonFinancialRow(value) || groupAllNonFinancial);
-                          return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111" }}>{isPercentRow(value) ? rawFmt(val) : nonFin ? nonFinFmt(val) : displayFmt(val)}</td>);
+                          return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111" }}>{isPercentRow(value) ? pctFmt(val) : nonFin ? nonFinFmt(val) : displayFmt(val)}</td>);
                         })}
                         {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
                           ? <td style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: "#111" }}>{groupNoTotal || isNonFinancialRow(value) ? "" : "—"}</td>
-                          : (() => { const t = lineTotal(value, data.years); const rawRow = isPercentRow(value) || isNonFinancialRow(value) || groupAllNonFinancial; return <td style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: t != null && t < 0 ? "#DC2626" : "#111" }}>{t == null ? "" : rawRow ? rawFmt(t) : displayFmt(t)}</td>; })()
+                          : (() => { const t = lineTotal(value, data.years); const rawRow = isPercentRow(value) || isNonFinancialRow(value) || groupAllNonFinancial; return <td style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: t != null && t < 0 ? "#DC2626" : "#111" }}>{t == null ? "" : rawRow ? (isPercentRow(value) ? pctFmt(t) : rawFmt(t)) : displayFmt(t)}</td>; })()
                         }
                       </tr>
                     );

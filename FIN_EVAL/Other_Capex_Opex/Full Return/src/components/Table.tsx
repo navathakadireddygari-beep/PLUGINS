@@ -895,6 +895,17 @@ export default function PivotTableWithAPI(): React.ReactElement {
     return n < 0 ? `(${formatted})` : formatted;
   };
 
+  // Percentage (is_percentage = "Y") rows: not converted or divided by the scale,
+  // but shown with the scale's decimals — K → 0, M → 1, B → 2 — like money rows.
+  // NON_FINANCIAL rows are unaffected (nonFinFmt, exact as entered).
+  const pctFmt = (n: number): string => {
+    const decimals = decimalsForScale(displayScale);
+    const abs = Math.abs(n);
+    if (!n || Number(abs.toFixed(decimals)) === 0) return "—";
+    const formatted = formatNumber(abs, numberFormat, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return n < 0 ? `(${formatted})` : formatted;
+  };
+
   const displayFmt = (n: number): string => {
     if (!n) return "—";
     const v = applyScale(n * fxMultiplier, displayScale);
@@ -1705,7 +1716,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                   inputMode={pctRow ? "decimal" : undefined}
                                   value={editingCell?.gId === group.id && editingCell?.vId === value.id && editingCell?.year === year
                                     ? editingCell.raw
-                                    : inputCellFmt(val, rawRow, rawDecimals)}
+                                    : pctRow ? pctFmt(val).replace(/^—$/, "") : inputCellFmt(val, rawRow, rawDecimals)}
                                   placeholder="—"
                                   onFocus={() => {
                                     const displayed = val === 0 ? "" : rawRow
@@ -1742,7 +1753,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             })}
                           {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
                             ? <td style={{ ...TD, padding: "4px 12px" }}><input type="text" readOnly tabIndex={-1} data-cell-nav="1" onKeyDown={handleCellArrowNav} value={groupNoTotal || isNonFinancialRow(value) ? "" : "—"} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: "#1f2937", outline: "none", height: 28, cursor: "default" }} /></td>
-                            : (() => { const t = lineTotal(value, data.years); return <td style={{ ...TD, padding: "4px 12px" }}><input type="text" readOnly tabIndex={-1} data-cell-nav="1" onKeyDown={handleCellArrowNav} value={(isUnscaledRow(value) || isNonFinancialRow(value) || groupIsCustomSection) ? (t == null ? "" : (isPercentRow(value) ? nonFinFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: (t ?? 0) < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28, cursor: "default" }} /></td>; })()
+                            : (() => { const t = lineTotal(value, data.years); return <td style={{ ...TD, padding: "4px 12px" }}><input type="text" readOnly tabIndex={-1} data-cell-nav="1" onKeyDown={handleCellArrowNav} value={(isUnscaledRow(value) || isNonFinancialRow(value) || groupIsCustomSection) ? (t == null ? "" : (isPercentRow(value) ? pctFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: (t ?? 0) < 0 ? "#DC2626" : "#1f2937", outline: "none", height: 28, cursor: "default" }} /></td>; })()
                           }
                         </tr>
                       );
@@ -1770,13 +1781,13 @@ export default function PivotTableWithAPI(): React.ReactElement {
                           const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection;
                           return (
                             <td key={year} style={{ ...TD, padding: "8px 12px" }}>
-                              <input type="text" readOnly value={(isNonFinancialRow(value) || groupAllNonFinancial) && !isUnscaledRow(value) ? nonFinFmt(val) : rawRow ? (isPercentRow(value) ? nonFinFmt(val) : rawFmt(val)) : displayFmt(val)} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} />
+                              <input type="text" readOnly value={(isNonFinancialRow(value) || groupAllNonFinancial) && !isUnscaledRow(value) ? nonFinFmt(val) : rawRow ? (isPercentRow(value) ? pctFmt(val) : rawFmt(val)) : displayFmt(val)} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} />
                             </td>
                           );
                         })}
                         {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
                           ? <td style={{ ...TD, padding: "8px 12px" }}><input type="text" readOnly value={groupNoTotal || isNonFinancialRow(value) ? "" : "—"} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: "#111", outline: "none", height: 28, cursor: "default" }} /></td>
-                          : (() => { const t = lineTotal(value, data.years); const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection; return <td style={{ ...TD, padding: "8px 12px" }}><input type="text" readOnly value={rawRow ? (t == null ? "" : (isPercentRow(value) ? nonFinFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} /></td>; })()
+                          : (() => { const t = lineTotal(value, data.years); const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection; return <td style={{ ...TD, padding: "8px 12px" }}><input type="text" readOnly value={rawRow ? (t == null ? "" : (isPercentRow(value) ? pctFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} /></td>; })()
                         }
                       </tr>
                     );
@@ -1797,13 +1808,13 @@ export default function PivotTableWithAPI(): React.ReactElement {
                           const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection;
                           return (
                             <td key={year} style={{ ...TD, padding: "10px 14px" }}>
-                              <input type="text" readOnly value={(isNonFinancialRow(value) || groupAllNonFinancial) && !isUnscaledRow(value) ? nonFinFmt(val) : rawRow ? (isPercentRow(value) ? nonFinFmt(val) : rawFmt(val)) : displayFmt(val)} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} />
+                              <input type="text" readOnly value={(isNonFinancialRow(value) || groupAllNonFinancial) && !isUnscaledRow(value) ? nonFinFmt(val) : rawRow ? (isPercentRow(value) ? pctFmt(val) : rawFmt(val)) : displayFmt(val)} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: val < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} />
                             </td>
                           );
                         })}
                         {(isNoTotalRow(value) || groupNoTotal || isNonFinancialRow(value))
                           ? <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={groupNoTotal || isNonFinancialRow(value) ? "" : "—"} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: "#111", outline: "none", height: 28, cursor: "default" }} /></td>
-                          : (() => { const t = lineTotal(value, data.years); const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection; return <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={rawRow ? (t == null ? "" : (isPercentRow(value) ? nonFinFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} /></td>; })()
+                          : (() => { const t = lineTotal(value, data.years); const rawRow = isUnscaledRow(value) || isNonFinancialRow(value) || groupAllNonFinancial || groupIsCustomSection; return <td style={{ ...TD, padding: "10px 14px" }}><input type="text" readOnly value={rawRow ? (t == null ? "" : (isPercentRow(value) ? pctFmt(t) : rawFmt(t))) : (t == null ? "" : displayFmt(t))} style={{ width: "100%", textAlign: "right", border: "none", background: "transparent", fontSize: 13, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#111", outline: "none", height: 28, cursor: "default" }} /></td>; })()
                         }
                       </tr>
                     );

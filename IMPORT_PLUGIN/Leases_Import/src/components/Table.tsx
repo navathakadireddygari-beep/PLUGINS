@@ -692,6 +692,16 @@ export default function PivotTableWithAPI(): React.ReactElement {
     return v < 0 ? `(${formatted})` : formatted;
   };
 
+  // Percentage (is_percentage = "Y") rows: not converted or divided by the scale,
+  // but shown with the scale's decimals — K → 0, M → 1, B → 2 — like money rows.
+  // NON_FINANCIAL rows are unaffected (exact as entered).
+  const pctFmt = (n: number, zero = "—"): string => {
+    const decimals = decimalsForScale(displayScale);
+    if (!n || Number(Math.abs(n).toFixed(decimals)) === 0) return zero;
+    const formatted = formatNumber(n, numberFormat, decimals);
+    return n < 0 ? `(${formatted})` : formatted;
+  };
+
   // NON_FINANCIAL values (counts / metrics) show exactly what was entered:
   // 2 → 2, 2.35 → 2.35 — no fixed decimals, only float noise past 10 dp trimmed.
   const formatNonFinancialValue = (n: number, zero = "—"): string => {
@@ -1679,7 +1689,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                                 <input type="text"
                                   data-cell-nav="1"
                                   inputMode={pctRow ? "decimal" : undefined}
-                                  value={isEditingThis ? editingCell.raw : nonFinancial ? formatNonFinancialValue(val, "") : pctRow ? (val === 0 ? "" : displayFmt(val, true).replace(/^—$/, "")) : (val === 0 ? "" : displayFmt(val).replace(/^—$/, ""))}
+                                  value={isEditingThis ? editingCell.raw : nonFinancial ? formatNonFinancialValue(val, "") : pctRow ? (val === 0 ? "" : pctFmt(val, "")) : (val === 0 ? "" : displayFmt(val).replace(/^—$/, ""))}
                                   placeholder="—"
                                   readOnly={isReadonly}
                                   onFocus={() => {
@@ -1708,7 +1718,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                               </td>
                             );
                           }); })()}
-                          {(() => { const t = lineTotal(value, data.years); return <td style={{ ...TD, padding: "4px 14px" }}>{navTotalCell(sectionBypassScale || isNonFinancialRow(value) || t == null ? "" : displayFmt(t, isUnscaledRow(value)), { fontSize: 12, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#1f2937", height: 30 })}</td>; })()}
+                          {(() => { const t = lineTotal(value, data.years); return <td style={{ ...TD, padding: "4px 14px" }}>{navTotalCell(sectionBypassScale || isNonFinancialRow(value) || t == null ? "" : (isPercentRow(value) ? pctFmt(t) : displayFmt(t, isUnscaledRow(value))), { fontSize: 12, fontWeight: 700, color: (t ?? 0) < 0 ? "#DC2626" : "#1f2937", height: 30 })}</td>; })()}
                         </tr>
                       );
                     })}
@@ -1736,7 +1746,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {data.years.map((year: number) => {
                           const val = value.yearValues[year] ?? 0;
                           const col = isNetTab ? netColor(val) : (val < 0 ? "#DC2626" : "#1f2937");
-                          const text = isNetTab ? netFmt(val, rowBypassScale) : sectionBypassScale || isNonFinancialRow(value) ? formatNonFinancialValue(val) : displayFmt(val, rowBypassScale);
+                          const text = isNetTab ? (isPercentRow(value) ? pctFmt(val, "–") : netFmt(val, rowBypassScale)) : sectionBypassScale || isNonFinancialRow(value) ? formatNonFinancialValue(val) : (isPercentRow(value) ? pctFmt(val) : displayFmt(val, rowBypassScale));
                           return (
                             <td key={year} style={{ ...TD, padding: "4px 14px", background: isNetTab ? "#fff" : "#f3f4f6" }}>
                               <input
@@ -1752,7 +1762,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                         {(() => {
                           const t = lineTotal(value, data.years);
                           const col = isNetTab ? netColor(t ?? 0) : ((t ?? 0) < 0 ? "#DC2626" : "#1f2937");
-                          return <td style={{ ...TD, ...NUM_CLIP, padding: "4px 14px", textAlign: "right", fontSize: 12, fontWeight: 700, color: col }}>{sectionBypassScale || isNonFinancialRow(value) || t == null ? "" : isNetTab ? netFmt(t, rowBypassScale) : displayFmt(t, rowBypassScale)}</td>;
+                          return <td style={{ ...TD, ...NUM_CLIP, padding: "4px 14px", textAlign: "right", fontSize: 12, fontWeight: 700, color: col }}>{sectionBypassScale || isNonFinancialRow(value) || t == null ? "" : isNetTab ? (isPercentRow(value) ? pctFmt(t, "–") : netFmt(t, rowBypassScale)) : (isPercentRow(value) ? pctFmt(t) : displayFmt(t, rowBypassScale))}</td>;
                         })()}
                       </tr>
                       );
@@ -1966,7 +1976,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
                               </td>
                               );
                             }); })()}
-                          {(() => { const t = value.rowTotal ?? data.years.reduce((s, y) => s + (value.yearValues[y] || 0), 0); return <td style={{ ...TD, ...NUM_CLIP, padding: "4px 12px", textAlign: "right", fontSize: 13, fontWeight: 600, color: t < 0 ? "#DC2626" : "#1f2937" }}>{isNonFinancialRow(value) ? "" : displayFmt(t, isUnscaledRow(value))}</td>; })()}
+                          {(() => { const t = value.rowTotal ?? data.years.reduce((s, y) => s + (value.yearValues[y] || 0), 0); return <td style={{ ...TD, ...NUM_CLIP, padding: "4px 12px", textAlign: "right", fontSize: 13, fontWeight: 600, color: t < 0 ? "#DC2626" : "#1f2937" }}>{isNonFinancialRow(value) ? "" : (isPercentRow(value) ? pctFmt(t) : displayFmt(t, isUnscaledRow(value)))}</td>; })()}
                         </tr>
                       );
                     };
@@ -1987,12 +1997,12 @@ export default function PivotTableWithAPI(): React.ReactElement {
                           {data.years.map((year: number) => {
                             const val = value.yearValues[year] ?? 0;
                             const color = nc ? netColor(val) : (val < 0 ? "#DC2626" : "#111");
-                            return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? netFmt(val, isUnscaledRow(value)) : displayFmt(val, isUnscaledRow(value))}</td>);
+                            return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? (isPercentRow(value) ? pctFmt(val, "–") : netFmt(val, isUnscaledRow(value))) : (isPercentRow(value) ? pctFmt(val) : displayFmt(val, isUnscaledRow(value)))}</td>);
                           })}
                           {(() => {
                             const t = value.rowTotal ?? data.years.reduce((s, y) => s + (value.yearValues[y] || 0), 0);
                             const color = nc ? netColor(t) : (t < 0 ? "#DC2626" : "#111");
-                            return <td style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? netFmt(t, isUnscaledRow(value)) : displayFmt(t, isUnscaledRow(value))}</td>;
+                            return <td style={{ ...TD, ...NUM_CLIP, padding: "8px 12px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? (isPercentRow(value) ? pctFmt(t, "–") : netFmt(t, isUnscaledRow(value))) : (isPercentRow(value) ? pctFmt(t) : displayFmt(t, isUnscaledRow(value)))}</td>;
                           })()}
                         </tr>
                       );
@@ -2015,12 +2025,12 @@ export default function PivotTableWithAPI(): React.ReactElement {
                             {data.years.map((year: number) => {
                               const val = value.yearValues[year] ?? 0;
                               const color = nc ? netColor(val) : (val < 0 ? "#DC2626" : "#111");
-                              return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? netFmt(val, isUnscaledRow(value)) : displayFmt(val, isUnscaledRow(value))}</td>);
+                              return (<td key={year} style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? (isPercentRow(value) ? pctFmt(val, "–") : netFmt(val, isUnscaledRow(value))) : (isPercentRow(value) ? pctFmt(val) : displayFmt(val, isUnscaledRow(value)))}</td>);
                             })}
                             {(() => {
                               const t = value.rowTotal ?? data.years.reduce((s, y) => s + (value.yearValues[y] || 0), 0);
                               const color = nc ? netColor(t) : (t < 0 ? "#DC2626" : "#111");
-                              return <td style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? netFmt(t, isUnscaledRow(value)) : displayFmt(t, isUnscaledRow(value))}</td>;
+                              return <td style={{ ...TD, ...NUM_CLIP, padding: "10px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color }}>{nc ? (isPercentRow(value) ? pctFmt(t, "–") : netFmt(t, isUnscaledRow(value))) : (isPercentRow(value) ? pctFmt(t) : displayFmt(t, isUnscaledRow(value)))}</td>;
                             })()}
                           </tr>
                         );

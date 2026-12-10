@@ -23,7 +23,7 @@ import {
 } from "../api/financial-api";
 import { deleteLine, deleteSection } from "../api/delete-api";
 import { getExchangeRate } from "../api/currency-api";
-import { NUMBER_FORMATS, getNumFmt, formatNumber, plainNumber, parseFormatted, EXACT_DECIMALS, type NumFmtKey } from "../lib/number-format";
+import { NUMBER_FORMATS, getNumFmt, formatNumber, formatFixed, plainNumber, parseFormatted, EXACT_DECIMALS, type NumFmtKey } from "../lib/number-format";
 import { subscribeAllActions, publishAction } from "../lib";
 import KpiPanel from "./KpiPanel";
 import StickyHScroll, { hostTopInset } from "./StickyHScroll";
@@ -790,7 +790,10 @@ export default function PivotTableWithAPI(): React.ReactElement {
   const displayFmt = (n: number, bypassScale = false): string => {
     if (!n || (bypassScale && roundsToZero(n))) return "—";
     const v = bypassScale ? n : (n * fxMultiplier) / scaleDivisor(displayScale);
-    const formatted = formatNumber(Math.abs(v), numFmt, bypassScale ? EXACT_DECIMALS : scaleDecimals(displayScale));
+    // Money rows: fixed K/M/B decimals (25 at M → "25.0"). NON_FINANCIAL: exact, unrounded.
+    const formatted = bypassScale
+      ? formatNumber(Math.abs(v), numFmt, EXACT_DECIMALS)
+      : formatFixed(Math.abs(v), numFmt, scaleDecimals(displayScale));
     return v < 0 ? `(${formatted})` : formatted;
   };
 
@@ -813,12 +816,14 @@ export default function PivotTableWithAPI(): React.ReactElement {
     return editable.every(isNonFinancialRow);
   };
 
+  // Percentage rows: not converted or divided by the scale, but shown with the
+  // scale's decimals — K → 0, M → 1, B → 2 — like money rows.
   const displayPercent = (n: number): string => {
-    if (!n || roundsToZero(n)) return "—";
-    // Exactly as stored, not rounded (EXACT_DECIMALS only strips float noise);
-    // formatNumber trims trailing zeros, so 12.5 → 12.5%, 12 → 12%.
-    const formatted = formatNumber(Math.abs(n), numFmt, EXACT_DECIMALS);
-    return n < 0 ? `(${formatted}%)` : `${formatted}%`;
+    const decimals = scaleDecimals(displayScale);
+    if (!n || Number(Math.abs(n).toFixed(decimals)) === 0) return "—";
+    const formatted = formatFixed(Math.abs(n), numFmt, decimals);
+    // No "%" sign in the cell.
+    return n < 0 ? `(${formatted})` : formatted;
   };
 
   // Row-aware formatter: percent and NON_FINANCIAL rows bypass currency/scale conversion.
@@ -1002,7 +1007,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
     if (storedVal === 0) return "";
     const text = bypassScale
       ? (roundsToZero(storedVal) ? "" : formatNumber(storedVal, numFmt, EXACT_DECIMALS))   // exact, unrounded
-      : formatNumber((storedVal * fxMultiplier) / scaleDivisor(displayScale), numFmt, scaleDecimals(displayScale));
+      : formatFixed((storedVal * fxMultiplier) / scaleDivisor(displayScale), numFmt, scaleDecimals(displayScale));
     // Negatives read in accounting brackets, like the calculated cells.
     // A tiny negative that rounds to zero reads "0", not "(0)".
     if (!text.startsWith("-")) return text;
@@ -1036,7 +1041,7 @@ export default function PivotTableWithAPI(): React.ReactElement {
         data-cell-nav="1"
         type="text"
         inputMode="decimal"
-        value={editing ? pctEdit!.text : (val === 0 ? "" : String(val))}
+        value={editing ? pctEdit!.text : (val === 0 ? "" : formatFixed(val, numFmt, scaleDecimals(displayScale)))}
         placeholder="—"
         readOnly={isReadOnly}
         onFocus={() => setPctEdit({ key: cellKey, text: val === 0 ? "" : String(val) })}

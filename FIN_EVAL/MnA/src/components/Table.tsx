@@ -42,14 +42,14 @@ import { DARK_HEADER } from "@/components/strip-styles";
 import { fyEndingMonth } from "@/lib/date-helper";
 import {
   formatNonFinancial,
-  formatPercent,
+  formatNumber,
   isPartialNumberInput,
   nonFinancialPlain,
   parseTypedNumber,
   toEditableNumber,
   trimNonFinancial,
 } from "@/lib/number-format";
-import type { NumberFormatId } from "@/config/formats";
+import { scaleDecimals, type NumberFormatId } from "@/config/formats";
 import {
   actualsCountOf,
   currentFiscalYear,
@@ -644,6 +644,7 @@ const Table: React.FC = () => {
     formatBaseToEditable,
     parseDisplayedToBase,
     numberFormat,
+    scale,
     setProposalCurrencies,
   } = useCurrencyFormat();
 
@@ -1273,9 +1274,10 @@ const Table: React.FC = () => {
    * Money rows: FX + K/M/B scale, K = 0 / M = 1 / B = 2 decimals, negatives in
    * parentheses.
    *
-   * Percentage rows bypass FX and scale entirely (25% is 25% in any currency
-   * or denomination) and show up to 2 decimals with trailing zeros trimmed and
-   * no "%" sign — "41.56", "26" — exactly as Prod Dev's `groupNumberTrimmed`.
+   * Percentage rows bypass FX and are not divided by the scale (25% is 25% in
+   * any currency or denomination), but show the scale's decimals like money
+   * rows — K 0, M 1, B 2 — with no "%" sign. NON_FINANCIAL rows show exactly
+   * as stored.
    *
    * An empty or zero cell shows "—", as in Prod Dev.
    */
@@ -1284,9 +1286,17 @@ const Table: React.FC = () => {
     if (value.trim() === "") return "—";
     const n = Number(value);
     if (Number.isFinite(n) && n === 0) return "—";
-    // Percentage rows (is_percentage = "Y") and NON_FINANCIAL rows (custom
-    // counts/metrics) bypass FX + scale entirely, and are shown exactly as
-    // stored (58.3333 stays 58.3333, 2.35 stays 2.35) — never rounded.
+    // Percentage rows (is_percentage = "Y"): no FX and not divided by the scale,
+    // but shown with the scale's decimals — K → 0, M → 1, B → 2. ("K" divides by 1.)
+    // A NON_FINANCIAL row that is also a percentage keeps the exact value below.
+    if (isPercentRow(identityOf(row)) && !isNonFinancialRow(identityOf(row))) {
+      if (!Number.isFinite(n)) return "—";
+      const decimals = scaleDecimals(scale);
+      if (Number(Math.abs(n).toFixed(decimals)) === 0) return "—";
+      return formatNumber(n, "K", numberFormat, decimals);
+    }
+    // NON_FINANCIAL rows (custom counts/metrics) bypass FX + scale entirely, and
+    // are shown exactly as stored (2.35 stays 2.35) — never rounded.
     if (isPercentRow(identityOf(row)) || isNonFinancialRow(identityOf(row))) {
       if (!Number.isFinite(n) || trimNonFinancial(n) === 0) return "—";
       return formatNonFinancial(n, numberFormat);
@@ -1609,9 +1619,9 @@ const Table: React.FC = () => {
     if (isNonFinancialRow(identityOf(row))) return "—";
     // Only the server's `cagr_percent` is shown; a null means no CAGR, so the
     // client never derives one from the year values.
-    // CAGR is M&A-only (Prod Dev has no such column), so it keeps its "%".
     if (row.cagrPercent !== undefined && row.cagrPercent !== null) {
-      return formatPercent(row.cagrPercent, numberFormat);
+      // No "%" sign in the cell; K/M/B decimals like the rest of the row.
+      return formatNumber(row.cagrPercent, "K", numberFormat, scaleDecimals(scale));
     }
     return "—";
   };
