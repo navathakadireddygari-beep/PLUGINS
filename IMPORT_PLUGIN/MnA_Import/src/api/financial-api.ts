@@ -397,13 +397,13 @@ const mapLine = (
     // The staging GET sends `cagrPercent` as a string ("11.1812"); the
     // formatter only takes numbers, so coerce it or the cell renders blank.
     cagrPercent: toCagrPercent(line.cagr_percent),
-    // Editable ONLY when the backend says the line is not calculated. A
-    // calculated line is owned by the server — its value is recomputed on
-    // save, so letting it be typed into just discards the input. `is_calculated`
-    // is the single authority here: the row-level and section-level
-    // `is_read_only` flags are not consulted, because payloads exist where a
-    // calculated line is still flagged `is_read_only: "N"` (Prod Dev's
-    // TOTAL_CAPEX, SUBTOTAL_REVENUE, OPEX_COSTS all do this).
+    // Locked (greyed out, no typing, no delete) when the backend says the line
+    // is calculated, OR the line or its section is flagged `is_read_only: "Y"`.
+    // A calculated line is owned by the server — its value is recomputed on
+    // save, so letting it be typed into just discards the input. `is_read_only`
+    // only ever ADDS a lock: payloads exist where a calculated line is still
+    // flagged `is_read_only: "N"` (Prod Dev's TOTAL_CAPEX, SUBTOTAL_REVENUE,
+    // OPEX_COSTS all do this), and those stay locked by `is_calculated`.
     //
     // Treat an absent or blank flag as editable on first load. Some initial
     // template payloads omit the flag during the first fetch before the backend
@@ -413,7 +413,8 @@ const mapLine = (
     // strict `YesNo` union while still keeping the same behavior at runtime.
     readOnly: (() => {
       const flag = line.is_calculated as string | null | undefined;
-      return flag != null && flag !== "" ? flag !== "N" : false;
+      const calculated = flag != null && flag !== "" ? flag !== "N" : false;
+      return calculated || line.is_read_only === "Y" || section.is_read_only === "Y";
     })(),
     yearValues,
     sectionName: section.section_name,
@@ -421,8 +422,9 @@ const mapLine = (
     sectionKey,
     sectionId: section.fin_eval_section_id ?? null,
     sectionIsCustom: isCustomSection(section),
-    // Absent flag means "allowed", matching the reference's `!== "N"`.
-    allowsNewLines: section.is_new_line_required !== "N",
+    // Absent flag means "allowed", matching the reference's `!== "N"`. A
+    // read-only section (is_read_only "Y") never takes new lines.
+    allowsNewLines: section.is_new_line_required !== "N" && section.is_read_only !== "Y",
   };
 };
 
