@@ -26,7 +26,8 @@ type Props = {
 
 export default function Toast({ toast, onClose, autoDismissMs = 3500 }: Props) {
   useEffect(() => {
-    if (!toast) return;
+    // Errors stay until the user closes them; success toasts auto-dismiss.
+    if (!toast || toast.kind === "error") return;
     const timer = setTimeout(onClose, autoDismissMs);
     return () => clearTimeout(timer);
   }, [toast, autoDismissMs, onClose]);
