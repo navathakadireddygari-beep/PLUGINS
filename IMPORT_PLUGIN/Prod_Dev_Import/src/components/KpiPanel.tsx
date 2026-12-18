@@ -16,6 +16,11 @@ type Props = {
 const GREEN  = "#10B981";
 const SLATE  = "#2d3748";
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  GBP: "£", USD: "$", EUR: "€", CAD: "$", AUD: "A$", JPY: "¥", SGD: "$", INR: "₹", CNY: "¥",
+};
+const currencySymbol = (code: string): string => CURRENCY_SYMBOLS[(code || "").toUpperCase()] ?? code;
+
 const cardShell: React.CSSProperties = {
   flex: 1, background: "#fff", border: "1px solid #e5e7eb",
   borderRadius: 8, padding: "14px 16px", borderLeft: "4px solid transparent",
@@ -31,6 +36,7 @@ const fmtNpv = (
   n: number | null | undefined,
   scale: number,
   numberFormat: NumberFormatId,
+  symbol: string,
 ): { text: string; negative: boolean } => {
   if (n == null) return { text: "—", negative: false };
   const abs = Math.abs(n);
@@ -45,6 +51,7 @@ const fmtNpv = (
   } else {
     raw = formatNumberByStyle(abs * 10, numberFormat, decimals);
   }
+  raw = `${symbol}${raw}`;
   return n < 0
     ? { text: `(${raw})`, negative: true }
     : { text: raw,        negative: false };
@@ -169,12 +176,13 @@ function KpiPanel({ rawHeader, onChange, displayScale, isReadonly, numberFormat,
       {/* ── KPI cards ── */}
       <div style={{ display: "flex", gap: 12, marginTop: 5 }}>
         <div style={{ ...cardShell, borderLeftColor: "#3B82F6" }}>
-          <div style={labelStyle}>NPV</div>
+          <div style={labelStyle}>NPV <span style={{ color: "#9ca3af", fontWeight: 500 }}>· {display}</span></div>
           {(() => {
             const { text, negative } = fmtNpv(
               rawHeader.npv != null ? rawHeader.npv * fxMultiplier : null,
               displayScale,
               numberFormat,
+              currencySymbol(display),
             );
             return <div style={{ ...valueStyle, color: negative ? "#DC2626" : "#111827" }}>{text}</div>;
           })()}
